@@ -1,0 +1,99 @@
+extends Node
+## صحنه اصلی: چرخه بازی را می‌گرداند:
+## بندر (انتخاب کشتی و مأموریت، بارگیری) → سفر و نبرد → بازگشت به بندر (غنیمت، تعمیر) → ذخیره.
+
+const PORT_SCENE := preload("res://scenes/port/Port.tscn")
+const SEA_SCENE := preload("res://scenes/sea/Sea.tscn")
+const PORT_UI_SCENE := preload("res://scenes/ui/PortUI.tscn")
+const HUD_SCENE := preload("res://scenes/ui/HUD.tscn")
+
+var state: GameState = null
+var _world: Node = null
+var _ui: CanvasLayer = null
+var _voyage_mission_id := ""
+var _voyage_ship_id := ""
+var _in_port := true
+
+
+func _ready() -> void:
+	# فونت فارسی از فونت‌های سیستمی؛ رابط کاربری با کد ساخته می‌شود و از همین فونت استفاده می‌کند.
+	ThemeDB.fallback_font = UiKit.ui_font()
+	state = SaveManager.load_state()
+	if state == null:
+		state = GameState.new_game()
+	print("[Naval] وضعیت بازی آماده است. بازیکن: %s | بندر: %s" % [str(state.player.get("id", "")), state.harbor.id])
+	_show_port({})
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		# فقط در بندر ذخیره می‌شود؛ سفر نیمه‌کاره ذخیره نمی‌شود تا آذوقه بارگیری‌شده هدر نرود.
+		if _in_port and state != null:
+			SaveManager.save_state(state)
+
+
+func _clear_stage() -> void:
+	if _world != null:
+		remove_child(_world)
+		_world.queue_free()
+		_world = null
+	if _ui != null:
+		remove_child(_ui)
+		_ui.queue_free()
+		_ui = null
+
+
+func _show_port(report: Dictionary) -> void:
+	_clear_stage()
+	_in_port = true
+	var port = PORT_SCENE.instantiate()
+	_world = port
+	add_child(port)
+	var ui = PORT_UI_SCENE.instantiate()
+	_ui = ui
+	add_child(ui)
+	ui.setup(state, report)
+	ui.voyage_requested.connect(_on_voyage_requested)
+	ui.save_requested.connect(_on_save_requested)
+	SaveManager.save_state(state)
+
+
+func _on_save_requested() -> void:
+	var ok := SaveManager.save_state(state)
+	if _ui != null and _ui.has_method("set_message"):
+		_ui.set_message("بازی ذخیره شد." if ok else "ذخیره بازی ناموفق بود.")
+
+
+func _on_voyage_requested(mission_key: String, ship_id: String) -> void:
+	# ذخیره قبل از بارگیری: اگر بازی وسط سفر بسته شود، بازگشت به بندر با انبار کامل است.
+	SaveManager.save_state(state)
+	var res := state.load_supplies(ship_id, mission_key)
+	if not bool(res.get("ok", false)):
+		if _ui != null and _ui.has_method("set_message"):
+			_ui.set_message("بارگیری ناموفق: %s" % str(res.get("reason", "")))
+		return
+	_start_voyage(mission_key, ship_id)
+
+
+func _start_voyage(mission_key: String, ship_id: String) -> void:
+	_voyage_mission_id = mission_key
+	_voyage_ship_id = ship_id
+	_clear_stage()
+	_in_port = false
+	var session := VoyageSession.new()
+	session.start(mission_key, state, ship_id)
+	var sea = SEA_SCENE.instantiate()
+	_world = sea
+	add_child(sea)
+	sea.setup(session)
+	sea.voyage_finished.connect(_on_voyage_finished)
+	var hud = HUD_SCENE.instantiate()
+	_ui = hud
+	add_child(hud)
+	hud.setup(session, sea)
+
+
+func _on_voyage_finished(result: Dictionary) -> void:
+	var report := state.apply_voyage_result(_voyage_mission_id, _voyage_ship_id, result, result.get("end_components", {}))
+	print("[Naval] پایان سفر: %s | غنیمت ذخیره‌شده: %s" % [str(report.get("outcome", "")), str(report.get("loot_stored", {}))])
+	_show_port(report)

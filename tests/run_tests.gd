@@ -1,0 +1,35 @@
+extends SceneTree
+## اجراکننده تست‌های منطقی:
+## godot --headless --path . -s res://tests/run_tests.gd
+
+const SUITES := [
+	preload("res://tests/test_consumption.gd"),
+	preload("res://tests/test_wind.gd"),
+	preload("res://tests/test_accuracy.gd"),
+	preload("res://tests/test_ship.gd"),
+	preload("res://tests/test_combat.gd"),
+	preload("res://tests/test_economy.gd"),
+	preload("res://tests/test_voyage.gd"),
+	preload("res://tests/test_save.gd"),
+]
+
+
+func _initialize() -> void:
+	var total_checks := 0
+	var total_failures := 0
+	for s in SUITES:
+		if not s.can_instantiate():
+			total_failures += 1
+			print("[FAIL] %s — script could not be compiled" % str(s.resource_path).get_file())
+			continue
+		var suite = s.new()
+		suite.execute()
+		total_checks += int(suite.checks)
+		total_failures += suite.failures.size()
+		var status: String = "PASS" if suite.failures.is_empty() else "FAIL"
+		print("[%s] %s — %d checks, %d failures" % [status, str(s.resource_path).get_file(), int(suite.checks), suite.failures.size()])
+		for f in suite.failures:
+			print("    FAIL: " + str(f))
+	print("TOTAL: %d checks, %d failures" % [total_checks, total_failures])
+	print("RESULT: %s" % ("ALL PASS" if total_failures == 0 and total_checks > 0 else "FAILED"))
+	quit(0 if total_failures == 0 and total_checks > 0 else 1)

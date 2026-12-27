@@ -1,0 +1,7 @@
+# Godot 4 cache and generated files
+.godot/
+*.import
+*.uid
+*.translation
+build/
+export/

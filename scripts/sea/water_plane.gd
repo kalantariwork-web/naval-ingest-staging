@@ -17,38 +17,44 @@ static func apply_weather(mat: ShaderMaterial, weather_key: String, wind_strengt
 		return
 	var h := 0.3
 	var foam := 0.25
-	var deep := Color(0.02, 0.15, 0.25)
-	var shallow := Color(0.05, 0.34, 0.44)
+	var deep := Color(0.015, 0.17, 0.31)
+	var shallow := Color(0.05, 0.44, 0.55)
+	var horizon := Color(0.60, 0.78, 0.90)
 	match weather_key:
 		"storm":
 			h = 0.95
 			foam = 0.75
-			deep = Color(0.03, 0.07, 0.11)
-			shallow = Color(0.07, 0.16, 0.20)
+			deep = Color(0.02, 0.06, 0.10)
+			shallow = Color(0.06, 0.15, 0.20)
+			horizon = Color(0.28, 0.33, 0.38)
 		"fog":
 			h = 0.20
 			foam = 0.10
-			deep = Color(0.20, 0.27, 0.30)
-			shallow = Color(0.30, 0.38, 0.40)
+			deep = Color(0.18, 0.25, 0.28)
+			shallow = Color(0.28, 0.36, 0.38)
+			horizon = Color(0.72, 0.76, 0.78)
 		"cloudy":
 			h = 0.35 + 0.25 * wind_strength
 			foam = 0.25
-			deep = Color(0.04, 0.14, 0.21)
-			shallow = Color(0.09, 0.30, 0.37)
+			deep = Color(0.03, 0.13, 0.21)
+			shallow = Color(0.08, 0.30, 0.38)
+			horizon = Color(0.68, 0.74, 0.80)
 		_:
 			h = 0.20 + 0.30 * wind_strength
 			foam = 0.20
+			h *= 1.0
 	mat.set_shader_parameter("wave_height", h)
 	mat.set_shader_parameter("foam_amount", foam)
 	mat.set_shader_parameter("deep_color", deep)
 	mat.set_shader_parameter("shallow_color", shallow)
+	mat.set_shader_parameter("horizon_color", horizon)
 
 
 static func create(weather_key := "clear", wind_strength := 0.6, size := 3200.0) -> MeshInstance3D:
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(size, size)
-	mesh.subdivide_width = 140
-	mesh.subdivide_depth = 140
+	mesh.subdivide_width = 128
+	mesh.subdivide_depth = 128
 	var mi := MeshInstance3D.new()
 	mi.name = "Water"
 	mi.mesh = mesh

@@ -10,7 +10,13 @@ const SUITES := [
 	preload("res://tests/test_combat.gd"),
 	preload("res://tests/test_economy.gd"),
 	preload("res://tests/test_voyage.gd"),
+	preload("res://tests/test_world.gd"),
+	preload("res://tests/test_nav.gd"),
+	preload("res://tests/test_battle.gd"),
+	preload("res://tests/test_icons.gd"),
+	preload("res://tests/test_controls.gd"),
 	preload("res://tests/test_save.gd"),
+	preload("res://tests/test_fleet_migration.gd"),
 ]
 
 

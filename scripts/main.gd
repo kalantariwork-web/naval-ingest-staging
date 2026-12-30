@@ -13,6 +13,8 @@ var _ui: CanvasLayer = null
 var _voyage_mission_id := ""
 var _voyage_ship_id := ""
 var _in_port := true
+# گزارش نهایی سفر که به‌محض پایان سفر محاسبه می‌شود تا HUD پاداش‌ها را نشان دهد.
+var _pending_report: Dictionary = {}
 
 
 func _ready() -> void:
@@ -78,10 +80,12 @@ func _on_voyage_requested(mission_key: String, ship_id: String) -> void:
 func _start_voyage(mission_key: String, ship_id: String) -> void:
 	_voyage_mission_id = mission_key
 	_voyage_ship_id = ship_id
+	_pending_report = {}
 	_clear_stage()
 	_in_port = false
 	var session := VoyageSession.new()
 	session.start(mission_key, state, ship_id)
+	session.voyage_finished.connect(_on_session_voyage_finished)
 	var sea = SEA_SCENE.instantiate()
 	_world = sea
 	add_child(sea)
@@ -93,7 +97,19 @@ func _start_voyage(mission_key: String, ship_id: String) -> void:
 	hud.setup(session, sea)
 
 
+## به‌محض پایان سفر (پیش از فشردن «بازگشت به بندر»): اعمال نتیجه روی وضعیت و ساختن گزارش.
+## نتیجه در sea.settlement می‌آید تا صفحه پایان سفر پاداش‌ها را نشان دهد.
+func _on_session_voyage_finished(result: Dictionary) -> void:
+	if _pending_report.is_empty():
+		_pending_report = state.apply_voyage_result(_voyage_mission_id, _voyage_ship_id, result, result.get("end_components", {}))
+	if _world != null and "settlement" in _world:
+		_world.settlement = _pending_report
+
+
 func _on_voyage_finished(result: Dictionary) -> void:
-	var report := state.apply_voyage_result(_voyage_mission_id, _voyage_ship_id, result, result.get("end_components", {}))
+	var report: Dictionary = _pending_report
+	if report.is_empty():
+		report = state.apply_voyage_result(_voyage_mission_id, _voyage_ship_id, result, result.get("end_components", {}))
+	_pending_report = {}
 	print("[Naval] پایان سفر: %s | غنیمت ذخیره‌شده: %s" % [str(report.get("outcome", "")), str(report.get("loot_stored", {}))])
 	_show_port(report)

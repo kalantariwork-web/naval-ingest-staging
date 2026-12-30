@@ -4,7 +4,7 @@ extends RefCounted
 ## شناسه‌ها از ابتدا جدا هستند تا اتصال آینده به سرور EGHLIM ساده باشد:
 ## Player ID، Harbor ID، Ship ID، Crew ID، Mission ID، Reward Transaction ID.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const INITIAL_STOCK := {"coin": 600, "wood": 300, "crystal": 15, "sulfur": 40, "cloth": 80, "food": 600, "water": 600}
 const STARVATION_HULL_DAMAGE_PER_UNIT := 5.0
 const SINK_RECOVERY_HULL_RATIO := 0.15
@@ -16,6 +16,8 @@ var ships: Dictionary = {}
 var reward_transactions: Array = []
 var current_mission_id := ""
 var active_ship_id := ""
+## گزارش مهاجرت ذخیره‌های قدیمی (شناسه‌های تبدیل‌شده یا ناشناخته).
+var migration_report: Array = []
 
 
 static func new_game() -> GameState:
@@ -53,12 +55,12 @@ func get_ship(ship_id: String) -> Dictionary:
 
 
 func ship_crew(ship_id: String) -> int:
-	var def: Dictionary = GameData.SHIPS.get(str(ships[ship_id]["class"]), {})
+	var def: Dictionary = GameData.SHIPS.get(GameData.resolve_ship_class(str(ships[ship_id]["class"])), {})
 	return int(def.get("crew", 0))
 
 
 func max_component_hp(ship_class: String, component: String) -> float:
-	var def: Dictionary = GameData.SHIPS.get(ship_class, {})
+	var def: Dictionary = GameData.SHIPS.get(GameData.resolve_ship_class(ship_class), {})
 	if component == "hull":
 		return float(def.get("hull_hp", 1.0))
 	var comp_def: Dictionary = def.get("components", {})
@@ -91,7 +93,7 @@ func load_supplies(ship_id: String, mission_key: String) -> Dictionary:
 func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionary, end_components: Dictionary = {}) -> Dictionary:
 	var mission: Dictionary = GameData.MISSIONS[mission_key]
 	var ship: Dictionary = ships[ship_id]
-	var cls: String = str(ship["class"])
+	var cls: String = GameData.resolve_ship_class(str(ship["class"]))
 	var def: Dictionary = GameData.SHIPS[cls]
 	var outcome: String = str(result.get("outcome", "retreat"))
 	var storm: bool = bool(result.get("storm", false))
@@ -106,6 +108,7 @@ func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionar
 		"supplies_returned": {}, "supplies_lost": {"food": 0, "water": 0},
 		"loot_offered": {}, "loot_stored": {}, "loot_lost": {}, "overflow": {},
 		"transaction_id": "",
+		"xp_gained": 0, "coin_gained": 0, "repair_cost": 0,
 	}
 
 	# ۱) وضعیت اجزا در پایان سفر
@@ -184,9 +187,17 @@ func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionar
 
 	# ۵) تجربه و تراکنش غنیمت
 	var won: bool = outcome == "victory"
+	var xp_gain: int = int(mission["xp"]) if won else 0
 	if won:
-		player["xp"] = int(player.get("xp", 0)) + int(mission["xp"])
+		player["xp"] = int(player.get("xp", 0)) + xp_gain
 		player["missions_completed"] = int(player.get("missions_completed", 0)) + 1
+	report["xp_gained"] = xp_gain
+	report["coin_gained"] = int((report["loot_stored"] as Dictionary).get("coin", 0))
+	# برآورد هزینه تعمیر کشتی در بندر پس از این سفر
+	var missing_total := 0.0
+	for c in GameData.COMPONENTS:
+		missing_total += maxf(0.0, max_component_hp(cls, c) - float(comps.get(c, 0.0)))
+	report["repair_cost"] = Rewards.repair_cost(missing_total)
 	var txn := {
 		"id": Ids.new_id("transaction"), "mission_id": mission_key, "ship_id": ship_id,
 		"player_id": str(player.get("id", "")), "harbor_id": harbor.id, "outcome": outcome,
@@ -195,6 +206,8 @@ func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionar
 	}
 	reward_transactions.append(txn)
 	report["transaction_id"] = str(txn["id"])
+	if ship.has("components"):
+		ship["components"] = comps
 	current_mission_id = ""
 	return report
 
@@ -202,7 +215,7 @@ func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionar
 ## تعمیر کشتی در بندر با سکه. تا جایی که سکه اجازه دهد تعمیر می‌کند (اول بدنه، بعد سکان، بادبان، دکل، عرشه، انبار مهمات).
 func repair_ship(ship_id: String) -> Dictionary:
 	var ship: Dictionary = ships[ship_id]
-	var cls: String = str(ship["class"])
+	var cls: String = GameData.resolve_ship_class(str(ship["class"]))
 	var comps: Dictionary = ship["components"]
 	var missing := 0.0
 	for c in GameData.COMPONENTS:
@@ -236,6 +249,8 @@ func to_dict() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
 		"saved_at": Time.get_datetime_string_from_system(true),
+		"ships_migrated": true,
+		"migration_report": migration_report.duplicate(true),
 		"player": player.duplicate(true),
 		"harbor": harbor.to_dict(),
 		"ships": ships.duplicate(true),
@@ -243,6 +258,72 @@ func to_dict() -> Dictionary:
 		"active_ship_id": active_ship_id,
 		"reward_transactions": reward_transactions.duplicate(true),
 	}
+
+
+## مهاجرت امن و قابل تکرار دیکشنری ذخیره (نسخهٔ ۱ → ۲):
+## شناسه‌های قدیمی به شناسه‌های جدید ناوگان تبدیل می‌شوند و همهٔ پیشرفت‌ها می‌مانند.
+## خروجی: {"dict": دیکشنری مهاجرت‌یافته، "report": گزارش، "changed": آیا چیزی عوض شد}.
+## اجرای دوباره روی خروجی، همان نتیجه را می‌دهد و changed برابر false است.
+static func migrate_save_dict(d: Dictionary) -> Dictionary:
+	var out: Dictionary = d.duplicate(true)
+	var report: Array = []
+	if out.get("migration_report") is Array:
+		for r in out.get("migration_report", []):
+			report.append(str(r))
+	var changed := false
+	var old_version := int(out.get("version", 1))
+	if old_version < SAVE_VERSION:
+		changed = true
+	if not bool(out.get("ships_migrated", false)):
+		changed = true
+	var ships_in: Dictionary = out.get("ships", {}) if out.get("ships") is Dictionary else {}
+	for sid in ships_in:
+		if not (ships_in[sid] is Dictionary):
+			continue
+		var s: Dictionary = ships_in[sid]
+		var old_cls := str(s.get("class", ""))
+		var new_cls := GameData.resolve_ship_class(old_cls)
+		if GameData.is_legacy_ship_class(old_cls):
+			report.append("legacy:%s:%s->%s" % [str(sid), old_cls, new_cls])
+		elif not GameData.is_player_ship_class(old_cls):
+			report.append("unknown:%s:%s->%s" % [str(sid), old_cls, new_cls])
+		if new_cls != old_cls:
+			s["class"] = new_cls
+			changed = true
+		if str(s.get("name_fa", "")) == "" or GameData.is_legacy_ship_class(old_cls) or not GameData.is_player_ship_class(old_cls):
+			s["name_fa"] = str(GameData.SHIPS[new_cls]["name_fa"])
+		# همهٔ اجزا حفظ می‌شوند؛ فقط اگر از سقف ردهٔ جدید بیشتر بودند به سقف محدود می‌شوند.
+		var def: Dictionary = GameData.SHIPS[new_cls]
+		var comps_in: Dictionary = s.get("components", {}) if s.get("components") is Dictionary else {}
+		var comps_out := {}
+		for c in GameData.COMPONENTS:
+			var mx: float = float(def["hull_hp"]) if c == "hull" else float((def["components"] as Dictionary).get(c, 1.0))
+			var v: float = float(comps_in.get(c, mx))
+			comps_out[c] = clampf(v, 0.0, mx)
+		s["components"] = comps_out
+		s["upgrade"] = float(s.get("upgrade", 1.0))
+		var load_in: Dictionary = s.get("load", {}) if s.get("load") is Dictionary else {}
+		s["load"] = {"food": max(0, int(load_in.get("food", 0))), "water": max(0, int(load_in.get("water", 0)))}
+		s["id"] = str(s.get("id", sid))
+		ships_in[sid] = s
+	out["ships"] = ships_in
+	# ترتیب کشتی‌ها بر اساس ترتیب قدرت ناوگان
+	var order: Array = []
+	for cls in GameData.SHIP_ORDER:
+		for sid in ships_in:
+			if str((ships_in[sid] as Dictionary).get("class", "")) == cls and not order.has(str(sid)):
+				order.append(str(sid))
+	for sid in ships_in:
+		if not order.has(str(sid)):
+			order.append(str(sid))
+	if out.get("ship_order") != order:
+		out["ship_order"] = order
+		changed = true
+	out["version"] = SAVE_VERSION
+	if not bool(out.get("ships_migrated", false)):
+		out["ships_migrated"] = true
+	out["migration_report"] = report
+	return {"dict": out, "report": report, "changed": changed}
 
 
 static func from_dict(d: Dictionary) -> GameState:
@@ -259,13 +340,21 @@ static func from_dict(d: Dictionary) -> GameState:
 	var ships_in: Dictionary = d.get("ships", {})
 	for sid in ships_in:
 		var s: Dictionary = ships_in[sid]
+		var cls := GameData.resolve_ship_class(str(s.get("class", "")))
+		var def: Dictionary = GameData.SHIPS[cls]
+		var comps_in: Dictionary = s.get("components", {}) if s.get("components") is Dictionary else {}
+		var comps := {}
+		for c in GameData.COMPONENTS:
+			var mx: float = float(def["hull_hp"]) if c == "hull" else float((def["components"] as Dictionary).get(c, 1.0))
+			comps[c] = clampf(float(comps_in.get(c, mx)), 0.0, mx)
+		var load_in: Dictionary = s.get("load", {}) if s.get("load") is Dictionary else {}
 		gs.ships[str(sid)] = {
 			"id": str(s.get("id", sid)),
-			"class": str(s.get("class", "light")),
-			"name_fa": str(s.get("name_fa", "")),
-			"components": (s.get("components", {}) as Dictionary).duplicate(true),
+			"class": cls,
+			"name_fa": str(s.get("name_fa", "")) if str(s.get("name_fa", "")) != "" else str(def["name_fa"]),
+			"components": comps,
 			"upgrade": float(s.get("upgrade", 1.0)),
-			"load": {"food": 0, "water": 0},
+			"load": {"food": max(0, int(load_in.get("food", 0))), "water": max(0, int(load_in.get("water", 0)))},
 		}
 	gs.active_ship_id = str(d.get("active_ship_id", ""))
 	if not gs.ships.has(gs.active_ship_id) and gs.ships.size() > 0:
@@ -273,4 +362,7 @@ static func from_dict(d: Dictionary) -> GameState:
 	# سفر نیمه‌کاره ذخیره نمی‌شود؛ بازگشت به بندر با آخرین وضعیت ذخیره‌شده.
 	gs.current_mission_id = ""
 	gs.reward_transactions = (d.get("reward_transactions", []) as Array).duplicate(true)
+	if d.get("migration_report") is Array:
+		for r in d.get("migration_report", []):
+			gs.migration_report.append(str(r))
 	return gs

@@ -40,75 +40,37 @@ const ARMOR_TYPES := {
 	"heavy_plating": {"name_fa": "پوشش سنگین", "reduction": 0.35, "speed_mult": 0.82, "turn_mult": 0.80},
 }
 
-# سه کشتی بازیکن. سرعت بر حسب گره، جان بر حسب HP، فاصله‌ها بر حسب متر.
-const SHIPS := {
-	"light": {
-		"name_fa": "کشتی سبک",
-		"hull_hp": 1000.0,
-		"speed_kn": 12.0,
-		"cargo": 100,
-		"crew": 8,
-		"weapon_slots": 2,
-		"agility": 1.3,
-		"agility_fa": "زیاد",
-		"armor": "wood",
-		"components": {"sail": 450.0, "mast": 350.0, "rudder": 250.0, "deck": 450.0, "magazine": 300.0},
-		"weapons": ["bow", "heavy_bow"],
-		"length": 16.0,
-		"width": 4.6,
-		"mast_h": 12.0,
-		"colors": {"hull": Color(0.55, 0.36, 0.20), "deck": Color(0.72, 0.55, 0.35), "sail": Color(0.93, 0.88, 0.75), "flag": Color(0.10, 0.55, 0.50)},
-	},
-	"merchant": {
-		"name_fa": "کشتی تجاری",
-		"hull_hp": 2000.0,
-		"speed_kn": 9.0,
-		"cargo": 300,
-		"crew": 20,
-		"weapon_slots": 2,
-		"agility": 0.9,
-		"agility_fa": "متوسط",
-		"armor": "wood",
-		"components": {"sail": 800.0, "mast": 600.0, "rudder": 400.0, "deck": 800.0, "magazine": 500.0},
-		"weapons": ["heavy_bow", "harpoon"],
-		"length": 22.0,
-		"width": 6.5,
-		"mast_h": 15.0,
-		"colors": {"hull": Color(0.45, 0.30, 0.17), "deck": Color(0.65, 0.50, 0.32), "sail": Color(0.90, 0.84, 0.68), "flag": Color(0.80, 0.55, 0.10)},
-	},
-	"warship": {
-		"name_fa": "کشتی جنگی",
-		"hull_hp": 3500.0,
-		"speed_kn": 7.0,
-		"cargo": 180,
-		"crew": 30,
-		"weapon_slots": 4,
-		"agility": 0.55,
-		"agility_fa": "کم",
-		"armor": "wood",
-		"components": {"sail": 1200.0, "mast": 900.0, "rudder": 600.0, "deck": 1200.0, "magazine": 800.0},
-		"weapons": ["catapult", "heavy_harpoon", "heavy_bow", "fire_pot"],
-		"length": 28.0,
-		"width": 8.5,
-		"mast_h": 17.0,
-		"colors": {"hull": Color(0.33, 0.20, 0.12), "deck": Color(0.50, 0.38, 0.24), "sail": Color(0.82, 0.78, 0.68), "flag": Color(0.70, 0.12, 0.10)},
-	},
-}
-const SHIP_ORDER := ["light", "merchant", "warship"]
+# ناوگان بازیکن، سلاح‌ها، کشتی تجاری بی‌طرف و نگاشت شناسه‌های قدیمی در FleetConfig است.
+# این‌ها نام‌های کوتاه برای سازگاری با کد موجود‌اند و همان دادهٔ مرکزی را نشان می‌دهند.
+const SHIPS := FleetConfig.SHIPS
+const SHIP_ORDER := FleetConfig.SHIP_ORDER
+const WEAPONS := FleetConfig.WEAPONS
+const WEAPON_ORDER := FleetConfig.WEAPON_ORDER
+const TRADER_SHIPS := FleetConfig.TRADER_SHIPS
+const TRADER_ORDER := FleetConfig.TRADER_ORDER
+const LEGACY_SHIP_IDS := FleetConfig.LEGACY_SHIP_IDS
 
-# سلاح‌ها: آسیب، بارگذاری (ثانیه واقعی)، برد (متر).
-const WEAPONS := {
-	"bow": {"name_fa": "تیر و کمان", "damage": 15.0, "reload": 2.0, "range": 120.0},
-	"heavy_bow": {"name_fa": "کمان سنگین", "damage": 25.0, "reload": 3.0, "range": 180.0},
-	"harpoon": {"name_fa": "زوبین", "damage": 70.0, "reload": 6.0, "range": 150.0},
-	"heavy_harpoon": {"name_fa": "زوبین سنگین", "damage": 120.0, "reload": 9.0, "range": 200.0},
-	"catapult": {"name_fa": "منجنیق", "damage": 150.0, "reload": 12.0, "range": 250.0},
-	"fire_pot": {
-		"name_fa": "کوزه آتش‌زا", "damage": 60.0, "reload": 14.0, "range": 100.0,
-		"burn_chance": 0.30, "burn_damage": 15.0, "burn_interval": 2.0, "burn_duration": 8.0,
-	},
-}
-const WEAPON_ORDER := ["bow", "heavy_bow", "harpoon", "heavy_harpoon", "catapult", "fire_pot"]
+
+## تبدیل شناسهٔ قدیمی یا ناشناخته به شناسهٔ معتبر بازیکن.
+## قدیمی‌ها طبق نگاشت مهاجرت برمی‌گردند؛ ناشناخته به ردهٔ امن fallback می‌رود (نه دژکوب).
+static func resolve_ship_class(ship_class: String) -> String:
+	if SHIPS.has(ship_class):
+		return ship_class
+	if LEGACY_SHIP_IDS.has(ship_class):
+		return str(LEGACY_SHIP_IDS[ship_class])
+	return FleetConfig.UNKNOWN_SHIP_FALLBACK
+
+
+static func is_legacy_ship_class(ship_class: String) -> bool:
+	return LEGACY_SHIP_IDS.has(ship_class)
+
+
+static func is_player_ship_class(ship_class: String) -> bool:
+	return SHIPS.has(ship_class)
+
+
+static func trader_def(trader_key: String) -> Dictionary:
+	return TRADER_SHIPS.get(trader_key, {})
 
 # دشمنان نمونه اولیه. reload بر حسب ثانیه واقعی، range بر حسب متر.
 const ENEMIES := {
@@ -150,10 +112,14 @@ const MISSIONS := {
 		"weather": "clear",
 		"wind_dir_deg": 20.0,
 		"distance": 500.0,
+		"dest_fa": "منطقهٔ گشت ساحل آرام",
 		"planned_minutes": 30.0,
 		"enemies": ["fast_rowboat"],
 		"loot": {"coin": 160, "wood": 30, "food": 20},
 		"xp": 40,
+		"goal_fa": "قایق پارویی سریع دشمن را غرق کن و به بندر برگرد.",
+		"win_fa": "پیروزی: قایق پارویی سریع را غرق کنی و سالم به بندر برگردی.",
+		"lose_fa": "باخت: کشتی‌ات غرق شود یا بدون غرق کردن دشمن به بندر برگردی.",
 		"description_fa": "گشت کوتاه در ساحل؛ یک قایق پارویی سریع.",
 	},
 	"msn_trade_route": {
@@ -162,10 +128,14 @@ const MISSIONS := {
 		"weather": "cloudy",
 		"wind_dir_deg": 70.0,
 		"distance": 550.0,
+		"dest_fa": "نقطهٔ اسکورت مسیر تجاری",
 		"planned_minutes": 40.0,
 		"enemies": ["archer_boat", "fast_rowboat"],
 		"loot": {"coin": 340, "cloth": 30, "crystal": 4, "wood": 40},
 		"xp": 80,
+		"goal_fa": "قایق کماندار و قایق پارویی دشمن را غرق کن و به بندر برگرد.",
+		"win_fa": "پیروزی: هر دو دشمن را غرق کنی و سالم به بندر برگردی.",
+		"lose_fa": "باخت: کشتی‌ات غرق شود یا بدون غرق کردن هر دو دشمن به بندر برگردی.",
 		"description_fa": "اسکورت مسیر تجاری؛ یک قایق کماندار و یک قایق پارویی.",
 	},
 	"msn_pirate_ambush": {
@@ -174,10 +144,14 @@ const MISSIONS := {
 		"weather": "storm",
 		"wind_dir_deg": 300.0,
 		"distance": 300.0,
+		"dest_fa": "تنگهٔ کمین دزدان",
 		"planned_minutes": 30.0,
 		"enemies": ["heavy_pirate", "archer_boat", "fast_rowboat"],
 		"loot": {"coin": 780, "sulfur": 25, "crystal": 10, "cloth": 40},
 		"xp": 160,
+		"goal_fa": "کشتی سنگین دزدان و دو قایق همراه را غرق کن و به بندر برگرد.",
+		"win_fa": "پیروزی: هر سه دشمن را غرق کنی و سالم به بندر برگردی.",
+		"lose_fa": "باخت: کشتی‌ات غرق شود یا بدون غرق کردن هر سه دشمن به بندر برگردی.",
 		"description_fa": "کمین در آب‌های طوفانی؛ کشتی سنگین دزدان با دو قایق همراه.",
 	},
 }
@@ -185,10 +159,21 @@ const MISSION_ORDER := ["msn_calm_coast", "msn_trade_route", "msn_pirate_ambush"
 
 
 static func ship_def(ship_class: String) -> Dictionary:
-	return SHIPS.get(ship_class, {})
+	var cls := resolve_ship_class(ship_class)
+	return SHIPS.get(cls, {})
+
+
+static func ship_attack_text(ship_class: String) -> String:
+	return FleetConfig.attack_text(ship_def(ship_class))
 
 static func weapon_def(weapon_key: String) -> Dictionary:
 	return WEAPONS.get(weapon_key, {})
+
+
+static func ship_icon_path(ship_class: String) -> String:
+	if TRADER_SHIPS.has(ship_class):
+		return str(TRADER_SHIPS[ship_class].get("icon", ""))
+	return str(ship_def(ship_class).get("icon", ""))
 
 static func enemy_def(enemy_key: String) -> Dictionary:
 	return ENEMIES.get(enemy_key, {})

@@ -96,12 +96,18 @@ func _build_harbor() -> void:
 	MeshKit.cylinder(self, 0.0, 2.1, 2.6, Vector3(-82.0, 29.4, 22.0), m_roof, Vector3.ZERO, 14)
 
 	# کشتی‌های پهلوگرفته (فقط نمایشی)
-	var moored := [["merchant", -34.0, 9.0, 0.0], ["light", 22.0, 9.5, PI], ["warship", 64.0, 8.5, PI]]
+	var moored := [["ship_catapult", -34.0, 9.0, 0.0], ["ship_ram", 14.0, 9.5, PI], ["ship_steamboat", 66.0, 8.5, PI]]
 	for m in moored:
 		var sim := ShipSim.create_player(str(m[0]))
 		sim.pos = Vector2(float(m[1]), float(m[2]))
 		sim.heading = float(m[3])
-		sim.sail_deployed = false
+		# تنوع نمایشی حالت بادبان در بندر: منجنیق نیمه، دژکوب جمع، بخار پر
+		if str(m[0]) == "ship_ram":
+			sim.sail_state = ShipSim.SAIL_FURLED
+		elif str(m[0]) == "ship_catapult":
+			sim.sail_state = ShipSim.SAIL_HALF
+		else:
+			sim.sail_state = ShipSim.SAIL_FULL
 		sim.speed_kn = 0.0
 		var view = SHIP_SCENE.instantiate()
 		add_child(view)

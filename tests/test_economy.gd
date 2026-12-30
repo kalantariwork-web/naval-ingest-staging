@@ -5,7 +5,7 @@ extends NavTestCase
 func _state_with_ship(ship_class: String) -> GameState:
 	var gs := GameState.new_game()
 	for sid in gs.ship_ids():
-		if str(gs.ships[sid]["class"]) == ship_class:
+		if str(gs.ships[sid]["class"]) == GameData.resolve_ship_class(ship_class):
 			gs.active_ship_id = str(sid)
 	return gs
 
@@ -61,7 +61,7 @@ func test_load_supplies() -> void:
 	gs.harbor.stock["food"] = 0
 	var sid2 := ""
 	for s in gs.ship_ids():
-		if str(gs.ships[s]["class"]) == "merchant":
+		if str(gs.ships[s]["class"]) == "ship_catapult":
 			sid2 = str(s)
 	var fail := gs.load_supplies(sid2, "msn_calm_coast")
 	check(not bool(fail["ok"]), "بدون غذا بارگیری ناموفق است")
@@ -124,7 +124,7 @@ func test_shortage_causes_starvation_damage() -> void:
 	check_eq(int(report["shortage"]["food"]), 26, "کمبود غذا ۲۶")
 	check_eq(int(report["shortage"]["water"]), 26, "کمبود آب ۲۶")
 	check_near(float(report["starvation_damage"]), 26.0 * 5.0 * 2.0, 0.01, "آسیب گرسنگی به بدنه")
-	check_near(float(gs.ships[sid]["components"]["hull"]), 1000.0 - 260.0, 0.01, "بدنه در گزارش نهایی کم شد")
+	check_near(float(gs.ships[sid]["components"]["hull"]), 800.0 - 260.0, 0.01, "بدنه در گزارش نهایی کم شد")
 
 
 func test_sunk_result_recovers_ship_and_loses_half_cargo() -> void:
@@ -191,29 +191,30 @@ func test_retreat_has_no_loot() -> void:
 func test_repair_ship_full_and_partial() -> void:
 	var gs := _state_with_ship("light")
 	var sid := gs.active_ship_id
-	gs.ships[sid]["components"]["hull"] = 900.0
-	gs.ships[sid]["components"]["sail"] = 400.0
+	# کشتی دژکوب: بدنه ۸۰۰، بادبان ۴۵۰
+	gs.ships[sid]["components"]["hull"] = 700.0
+	gs.ships[sid]["components"]["sail"] = 350.0
 	gs.harbor.stock["coin"] = 1000
 	var res := gs.repair_ship(sid)
 	check(bool(res["fully_repaired"]), "تعمیر کامل")
-	# آسیب: ۱۰۰ بدنه + ۵۰ بادبان = ۱۵۰ HP → ۳۷٫۵ → ۳۸ سکه
-	check_eq(int(res["cost"]), 38, "هزینه تعمیر کامل")
-	check_near(float(res["repaired"]), 150.0, 0.001, "۱۵۰ HP تعمیر شد")
-	check_near(float(gs.ships[sid]["components"]["hull"]), 1000.0, 0.001, "بدنه کامل شد")
-	check_eq(gs.harbor.get_amount("coin"), 962, "سکه کم شد")
+	# آسیب: ۱۰۰ بدنه + ۱۰۰ بادبان = ۲۰۰ HP → ۵۰ سکه
+	check_eq(int(res["cost"]), 50, "هزینه تعمیر کامل")
+	check_near(float(res["repaired"]), 200.0, 0.001, "۲۰۰ HP تعمیر شد")
+	check_near(float(gs.ships[sid]["components"]["hull"]), 800.0, 0.001, "بدنه کامل شد")
+	check_eq(gs.harbor.get_amount("coin"), 950, "سکه کم شد")
 	var again := gs.repair_ship(sid)
 	check_eq(int(again["cost"]), 0, "کشتی سالم: هزینه صفر")
 	# تعمیر ناقص با سکه کم: اول بدنه
-	gs.ships[sid]["components"]["hull"] = 800.0
+	gs.ships[sid]["components"]["hull"] = 600.0
 	gs.harbor.stock["coin"] = 10
 	var partial := gs.repair_ship(sid)
 	check(not bool(partial["fully_repaired"]), "تعمیر کامل نشد")
 	check_eq(int(partial["cost"]), 10, "همه ۱۰ سکه خرج شد")
 	check_eq(gs.harbor.get_amount("coin"), 0, "سکه صفر شد")
-	check_near(float(gs.ships[sid]["components"]["hull"]), 840.0, 0.001, "۴۰ HP بدنه تعمیر شد")
+	check_near(float(gs.ships[sid]["components"]["hull"]), 640.0, 0.001, "۴۰ HP بدنه تعمیر شد")
 	var none := gs.repair_ship(sid)
 	check_eq(int(none["cost"]), 0, "بدون سکه تعمیری انجام نشد")
-	check_near(float(gs.ships[sid]["components"]["hull"]), 840.0, 0.001, "وضعیت تغییر نکرد")
+	check_near(float(gs.ships[sid]["components"]["hull"]), 640.0, 0.001, "وضعیت تغییر نکرد")
 
 
 func test_ids_are_unique_and_prefixed() -> void:

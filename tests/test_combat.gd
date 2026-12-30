@@ -86,18 +86,20 @@ func test_burn_and_deck_reduce_weapon_performance() -> void:
 func test_auto_fire_respects_range_and_reload() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var shooter := ShipSim.create_player("light")
+	# کشتی راکتی: رگبار ۴ راکت (برد ۲۳۰) + کمان سنگین (برد ۱۸۰)
+	var shooter := ShipSim.create_player("ship_rocketship")
 	var target := ShipSim.create_enemy("heavy_pirate")
 	shooter.pos = Vector2.ZERO
 	target.pos = Vector2(50.0, 0.0)
 	shooter.target = target
 	var shots := shooter.tick_weapons(0.1, "clear", rng)
-	check_eq(shots.size(), 2, "هر دو سلاح کشتی سبک در برد شلیک کردند")
-	check_near(shooter.cooldowns[0], 2.0, 0.001, "بارگذاری تیر و کمان ۲ ثانیه")
+	check_eq(shots.size(), 5, "رگبار چهارتایی راکت + کمان سنگین در برد شلیک کردند")
+	check_near(shooter.cooldowns[0], 4.0, 0.001, "بارگذاری رگبار راکت ۴ ثانیه")
+	check_near(shooter.cooldowns[1], 3.0, 0.001, "بارگذاری کمان سنگین ۳ ثانیه")
 	var shots2 := shooter.tick_weapons(0.1, "clear", rng)
 	check_eq(shots2.size(), 0, "در حال بارگذاری: شلیک نمی‌شود")
 	target.pos = Vector2(1000.0, 0.0)
-	var fresh := ShipSim.create_player("light")
+	var fresh := ShipSim.create_player("ship_rocketship")
 	fresh.target = target
 	var far_shots := fresh.tick_weapons(0.1, "clear", rng)
 	check_eq(far_shots.size(), 0, "خارج از برد شلیک نمی‌شود")

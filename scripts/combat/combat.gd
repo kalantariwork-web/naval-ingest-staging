@@ -18,16 +18,18 @@ static func compute_damage(base_damage: float, upgrade: float = 1.0, hit_multipl
 
 
 ## انتخاب تصادفی جزء اصابت‌شده بر اساس وزن‌های GameData.COMPONENT_HIT_WEIGHTS.
-static func pick_component(rng: RandomNumberGenerator) -> String:
+## وزن‌های جایگزین (مثلاً بالستیک: نفوذ بالا به بدنه و دکل)؛ خالی یعنی وزن‌های پیش‌فرض.
+static func pick_component(rng: RandomNumberGenerator, weights: Dictionary = {}) -> String:
+	var table: Dictionary = weights if not weights.is_empty() else GameData.COMPONENT_HIT_WEIGHTS
 	var total := 0
 	for c in GameData.COMPONENTS:
-		total += int(GameData.COMPONENT_HIT_WEIGHTS.get(c, 0))
+		total += int(table.get(c, 0))
 	if total <= 0:
 		return "hull"
 	var roll := rng.randi_range(1, total)
 	var acc := 0
 	for c in GameData.COMPONENTS:
-		acc += int(GameData.COMPONENT_HIT_WEIGHTS.get(c, 0))
+		acc += int(table.get(c, 0))
 		if roll <= acc:
 			return c
 	return "hull"

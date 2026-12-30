@@ -23,7 +23,7 @@ static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strengt
 	if retreating:
 		if hull >= RETREAT_EXIT_RATIO and dist > weapon_range * 1.5:
 			retreating = false
-	elif hull < RETREAT_ENTER_RATIO:
+	elif hull < RETREAT_ENTER_RATIO and sim.retreat_cooldown <= 0.0:
 		retreating = true
 	out["retreating"] = retreating
 	var desired := 0.0

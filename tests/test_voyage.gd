@@ -7,7 +7,7 @@ const STEP := 0.05
 func _state_with_ship(ship_class: String) -> GameState:
 	var gs := GameState.new_game()
 	for sid in gs.ship_ids():
-		if str(gs.ships[sid]["class"]) == ship_class:
+		if str(gs.ships[sid]["class"]) == GameData.resolve_ship_class(ship_class):
 			gs.active_ship_id = str(sid)
 	return gs
 
@@ -90,12 +90,11 @@ func test_weather_wind_changes_gradually() -> void:
 
 
 func test_light_ship_wins_calm_mission() -> void:
-	var session := _start_session("light", "msn_calm_coast", 42)
+	# کشتی راکتی سریع: مأموریت آرام را با شلیک راکت می‌برد
+	var session := _start_session("ship_rocketship", "msn_calm_coast", 42)
 	check_eq(session.phase, "outbound", "شروع در مرحله حرکت به منطقه نبرد")
 	check_eq(session.enemies.size(), 1, "یک دشمن در مأموریت ساحل آرام")
 	var saw_combat := false
-	var enemy_shot := false
-	var player_shot := false
 	var t := 0.0
 	for i in 8000:
 		if session.finished:
@@ -117,7 +116,8 @@ func test_light_ship_wins_calm_mission() -> void:
 	check_eq(session.outcome, "victory", "نتیجه: پیروزی")
 	check(session.combat_won, "پرچم پیروزی نبرد")
 	check(session.shots_fired_total > 0, "شلیک انجام شد")
-	check(not session.storm_experienced or session.weather.weather_key == "storm", "پرچم طوفان فقط با وضعیت طوفانی هم‌خوان است")
+	# پرچم طوفان پایدار است (اگر طوفان در بین راه آمده باشد می‌ماند)؛ پس اگر پایان سفر طوفانی است باید روشن باشد.
+	check(session.weather.weather_key != "storm" or session.storm_experienced, "پرچم طوفان با آب‌وهوای طوفانی هم‌خوان است")
 	check(session.result.has("end_components"), "گزارش اجزای پایانی")
 	check_eq(str(session.result["outcome"]), "victory", "نتیجه در گزارش")
 	check(float(session.result["elapsed_minutes"]) > 0.0, "زمان سفر ثبت شد")
@@ -148,8 +148,8 @@ func test_fleeing_returns_without_loot() -> void:
 			break
 		session.update(STEP)
 	check_eq(session.phase, "combat", "ورود به نبرد")
-	# بازیکن از میدان نبرد دور می‌شود (برای تست، جابه‌جایی مستقیم)
-	session.player.pos = session.route_origin + Vector2(-200.0, 0.0)
+	# بازیکن از میدان نبرد دور می‌شود (برای تست، جابه‌جایی مستقیم به نقطه‌ای دور از موانع ساحل)
+	session.player.pos = session.route_origin + Vector2(40.0, 700.0)
 	session.update(STEP)
 	check_eq(session.phase, "returning", "خروج از میدان نبرد: بازگشت")
 	check(not session.combat_won, "بدون پیروزی")

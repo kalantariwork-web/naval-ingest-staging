@@ -3,28 +3,53 @@ extends NavTestCase
 
 
 func test_player_ship_specs() -> void:
-	var light: Dictionary = GameData.SHIPS["light"]
-	check_near(float(light["hull_hp"]), 1000.0, 0.001, "جان کشتی سبک")
-	check_near(float(light["speed_kn"]), 12.0, 0.001, "سرعت کشتی سبک")
-	check_eq(int(light["crew"]), 8, "خدمه کشتی سبک")
-	check_eq(int(light["weapon_slots"]), 2, "جایگاه سلاح کشتی سبک")
-	check_eq(int(light["cargo"]), 100, "ظرفیت بار کشتی سبک")
-	var merchant: Dictionary = GameData.SHIPS["merchant"]
-	check_near(float(merchant["hull_hp"]), 2000.0, 0.001, "جان کشتی تجاری")
-	check_near(float(merchant["speed_kn"]), 9.0, 0.001, "سرعت کشتی تجاری")
-	check_eq(int(merchant["crew"]), 20, "خدمه کشتی تجاری")
-	check_eq(int(merchant["weapon_slots"]), 2, "جایگاه سلاح کشتی تجاری")
-	check_eq(int(merchant["cargo"]), 300, "ظرفیت بار کشتی تجاری")
-	var warship: Dictionary = GameData.SHIPS["warship"]
-	check_near(float(warship["hull_hp"]), 3500.0, 0.001, "جان کشتی جنگی")
-	check_near(float(warship["speed_kn"]), 7.0, 0.001, "سرعت کشتی جنگی")
-	check_eq(int(warship["crew"]), 30, "خدمه کشتی جنگی")
-	check_eq(int(warship["weapon_slots"]), 4, "جایگاه سلاح کشتی جنگی")
-	check_eq(int(warship["cargo"]), 180, "ظرفیت بار کشتی جنگی")
-	check(float(light["agility"]) > float(merchant["agility"]) and float(merchant["agility"]) > float(warship["agility"]), "چابکی: سبک > تجاری > جنگی")
-	check_eq((light["weapons"] as Array).size(), 2, "دو سلاح روی کشتی سبک")
-	check_eq((warship["weapons"] as Array).size(), 4, "چهار سلاح روی کشتی جنگی")
-
+	# پنج ردهٔ بازیکن با ترتیب قدرت ثابت: بخار > بالستیک > منجنیق > راکتی > دژکوب
+	check_eq(GameData.SHIP_ORDER, ["ship_steamboat", "ship_ballista", "ship_catapult", "ship_rocketship", "ship_ram"], "ترتیب قدرت ناوگان")
+	check_eq(GameData.SHIPS.size(), 5, "پنج کشتی بازیکن")
+	check(not GameData.SHIPS.has("merchant"), "کشتی تجاری از فهرست بازیکن حذف شد")
+	var prev_hull := 99999.0
+	var prev_dmg := 99999.0
+	for i in GameData.SHIP_ORDER.size():
+		var cls: String = GameData.SHIP_ORDER[i]
+		var def: Dictionary = GameData.SHIPS[cls]
+		check_eq(int(def["rank"]), i + 1, "ردهٔ قدرت %s" % cls)
+		check(float(def["hull_hp"]) < prev_hull, "جان %s کمتر از ردهٔ بالاتر" % cls)
+		check(float(def["main_damage"]) < prev_dmg, "آسیب شلیک %s کمتر از ردهٔ بالاتر" % cls)
+		prev_hull = float(def["hull_hp"])
+		prev_dmg = float(def["main_damage"])
+		check(bool(def.has("golden_shield")) and (bool(def["golden_shield"]) == (cls == "ship_steamboat")), "سپر طلایی فقط برای کشتی بخار (%s)" % cls)
+	var steam: Dictionary = GameData.SHIPS["ship_steamboat"]
+	check_near(float(steam["hull_hp"]), 4000.0, 0.001, "جان کشتی بخار")
+	check_near(float(steam["main_damage"]), 500.0, 0.001, "آسیب شلیک اصلی بخار")
+	var ballista: Dictionary = GameData.SHIPS["ship_ballista"]
+	check_near(float(ballista["hull_hp"]), 2800.0, 0.001, "جان کشتی بالستیک")
+	check_near(float(ballista["main_damage"]), 380.0, 0.001, "آسیب بالستیک")
+	var catapult: Dictionary = GameData.SHIPS["ship_catapult"]
+	check_near(float(catapult["hull_hp"]), 2000.0, 0.001, "جان کشتی منجنیق")
+	check_near(float(catapult["main_damage"]), 280.0, 0.001, "آسیب منجنیق")
+	var rocket: Dictionary = GameData.SHIPS["ship_rocketship"]
+	check_near(float(rocket["hull_hp"]), 1200.0, 0.001, "جان کشتی راکتی")
+	check_near(float(rocket["main_damage"]), 60.0, 0.001, "آسیب هر راکت")
+	check_eq(int(rocket["salvo_count"]), 4, "چهار راکت در رگبار")
+	check_near(float(rocket["main_damage"]) * float(rocket["salvo_count"]), 240.0, 0.001, "جمع آسیب رگبار راکتی")
+	check_eq(GameData.ship_attack_text("ship_rocketship"), "4 × 60 = 240", "متن آسیب راکتی")
+	var ram: Dictionary = GameData.SHIPS["ship_ram"]
+	check_near(float(ram["hull_hp"]), 800.0, 0.001, "جان کشتی دژکوب")
+	check_near(float(ram["ram_damage"]), 1200.0, 0.001, "آسیب برخورد مستقیم دژکوب")
+	check(float(ram["ram_side_mult"]) < 0.5, "برخورد از پهلو خیلی کمتر از مستقیم")
+	check((ram["weapons"] as Array).is_empty(), "دژکوب سلاح شلیک ندارد")
+	# کشتی تجاری بی‌طرف: شناسهٔ مستقل، جدا از بازیکن و دشمن
+	check(GameData.TRADER_SHIPS.has("merchant_transport"), "کشتی تجاری بی‌طرف شناسهٔ مستقل دارد")
+	check(not GameData.SHIPS.has("merchant_transport"), "تجاری در فهرست بازیکن نیست")
+	check(not GameData.ENEMIES.has("merchant_transport"), "تجاری در فهرست دشمنان نیست")
+	check(not GameData.ENEMIES.has("merchant"), "شناسهٔ قدیمی merchant دشمن نیست")
+	check_eq(str(GameData.TRADER_SHIPS["merchant_transport"]["role"]), "trader", "نقش تجاری بی‌طرف")
+	# نگاشت امن شناسه‌های قدیمی
+	check_eq(GameData.resolve_ship_class("warship"), "ship_steamboat", "warship → ship_steamboat")
+	check_eq(GameData.resolve_ship_class("merchant"), "ship_catapult", "merchant → ship_catapult")
+	check_eq(GameData.resolve_ship_class("light"), "ship_ram", "light → ship_ram")
+	check_eq(GameData.resolve_ship_class("ship_ram"), "ship_ram", "شناسهٔ جدید بدون تغییر")
+	check_eq(GameData.resolve_ship_class("ghost_ship"), "ship_steamboat", "شناسهٔ ناشناخته → fallback امن (نه دژکوب)")
 
 func test_components_exist() -> void:
 	for cls in GameData.SHIP_ORDER:
@@ -37,12 +62,13 @@ func test_components_exist() -> void:
 
 func test_weapon_specs() -> void:
 	var expected := {
-		"bow": [15.0, 2.0, 120.0],
-		"heavy_bow": [25.0, 3.0, 180.0],
-		"harpoon": [70.0, 6.0, 150.0],
-		"heavy_harpoon": [120.0, 9.0, 200.0],
-		"catapult": [150.0, 12.0, 250.0],
-		"fire_pot": [60.0, 14.0, 100.0],
+		"steam_cannon": [500.0, 6.5, 320.0, 1],
+		"naval_ballista": [380.0, 5.5, 360.0, 1],
+		"catapult": [280.0, 9.0, 280.0, 1],
+		"rocket_rack": [60.0, 4.0, 230.0, 4],
+		"heavy_harpoon": [150.0, 8.0, 220.0, 1],
+		"fire_pot": [90.0, 10.0, 140.0, 1],
+		"heavy_bow": [40.0, 3.0, 180.0, 1],
 	}
 	for k in expected:
 		check(GameData.WEAPONS.has(k), "سلاح %s وجود دارد" % k)
@@ -50,13 +76,33 @@ func test_weapon_specs() -> void:
 		check_near(float(w["damage"]), expected[k][0], 0.001, "آسیب %s" % k)
 		check_near(float(w["reload"]), expected[k][1], 0.001, "بارگذاری %s" % k)
 		check_near(float(w["range"]), expected[k][2], 0.001, "برد %s" % k)
-	check_eq(GameData.WEAPONS.size(), 6, "شش سلاح")
+		check_eq(int(w.get("salvo", 1)), expected[k][3], "تعداد پرتابه %s" % k)
+	check_eq(GameData.WEAPONS.size(), 7, "هفت سلاح")
+	check_eq(GameData.WEAPON_ORDER.size(), 7, "ترتیب هفت سلاح")
+	# نقش‌ها: بالستیک دوربردترین، منجنیق محدوده‌ای و آتش‌زا و کندتر، راکتی سریع با رگبار
+	var ballista: Dictionary = GameData.WEAPONS["naval_ballista"]
+	check(float(ballista["range"]) > float(GameData.WEAPONS["steam_cannon"]["range"]), "بالستیک برد بیشتری از توپ بخار دارد")
+	check(ballista.has("component_weights") and int(ballista["component_weights"].get("hull", 0)) > 0 and int(ballista["component_weights"].get("mast", 0)) > 0, "بالستیک به بدنه و دکل نفوذ دارد")
+	var cat: Dictionary = GameData.WEAPONS["catapult"]
+	check(float(cat["splash_radius"]) > 0.0 and float(cat["splash_mult"]) > 0.0, "منجنیق آسیب محدوده‌ای دارد")
+	check(float(cat["burn_chance"]) > 0.0, "منجنیق آتش‌زا است")
+	check(float(cat["reload"]) > float(GameData.WEAPONS["steam_cannon"]["reload"]), "منجنیق کندتر از توپ بخار بارگیری می‌کند")
+	var rocket: Dictionary = GameData.WEAPONS["rocket_rack"]
+	check(float(rocket["reload"]) < float(GameData.WEAPONS["steam_cannon"]["reload"]), "رگبار راکت سریع بارگیری می‌شود")
+	check(float(rocket["damage"]) * float(rocket["salvo"]) > float(rocket["damage"]), "رگبار راکت جمع آسیب بیشتری دارد")
+	# هر سلاح ناوگان در WEAPONS تعریف شده و آسیب آن با آسیب اصلی رده هم‌خوان است
+	for cls in GameData.SHIP_ORDER:
+		var def: Dictionary = GameData.SHIPS[cls]
+		if (def["weapons"] as Array).is_empty():
+			continue
+		var main: Dictionary = GameData.WEAPONS[str(def["weapons"][0])]
+		check_near(float(main["damage"]), float(def["main_damage"]), 0.001, "سلاح اصلی %s با آسیب رده هم‌خوان است" % cls)
+		check_eq(int(main.get("salvo", 1)), int(def.get("salvo_count", 1)), "تعداد پرتابهٔ سلاح اصلی %s" % cls)
 	var fp: Dictionary = GameData.WEAPONS["fire_pot"]
-	check_near(float(fp["burn_chance"]), 0.30, 0.0001, "شانس آتش کوزه آتش‌زا")
+	check_near(float(fp["burn_chance"]), 0.35, 0.0001, "شانس آتش کوزه آتش‌زا")
 	check_near(float(fp["burn_damage"]), 15.0, 0.0001, "آسیب هر نوبت آتش")
 	check_near(float(fp["burn_interval"]), 2.0, 0.0001, "فاصله نوبت‌های آتش")
 	check_near(float(fp["burn_duration"]), 8.0, 0.0001, "مدت آتش‌سوزی")
-
 
 func test_enemy_specs() -> void:
 	var rowboat: Dictionary = GameData.ENEMIES["fast_rowboat"]

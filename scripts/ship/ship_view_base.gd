@@ -7,9 +7,12 @@ var _body: Node3D = null
 var _sail_groups: Array = []
 var _sail_rolls: Array = []
 var _rudder: MeshInstance3D = null
+var _masts: Array = []
 var _flag: MeshInstance3D = null
 var _crew: Array = []
 var _flames: Array = []
+var _weapon_nodes: Array = []
+var _rope_nodes: Array = []
 var _hp_bg: MeshInstance3D = null
 var _hp_fill: MeshInstance3D = null
 var _hp_mat_fill: StandardMaterial3D = null
@@ -33,6 +36,8 @@ func _strut(parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: Material
 		return null
 	var mi := MeshKit.cylinder(parent, radius, radius, length, (a + b) * 0.5, mat, Vector3.ZERO, 5)
 	mi.quaternion = Quaternion(Vector3.UP, dir.normalized())
+	if mi != null:
+		_rope_nodes.append(mi)
 	return mi
 
 
@@ -77,6 +82,7 @@ func _add_mast(body: Node3D, x: float, mh: float, sail_w: float, sail_h: float, 
 	var base_y := _deck_y
 	var mast := Node3D.new()
 	mast.name = "Mast"
+	_masts.append(mast)
 	mast.position = Vector3(x, base_y, 0.0)
 	body.add_child(mast)
 	MeshKit.cylinder(mast, 0.06 + mh * 0.006, 0.14 + mh * 0.008, mh, Vector3(0.0, mh * 0.5, 0.0), m_mast, Vector3.ZERO, 8)
@@ -156,7 +162,8 @@ func _build_rowboat(m_hull: Material, m_dark: Material, m_deck: Material, m_deck
 			oar.name = "Oar"
 	# دکل کوتاه با پرچم
 	var mh := sim.mast_h
-	MeshKit.cylinder(_body, 0.045, 0.08, mh, Vector3(0.0, _deck_y + mh * 0.5, 0.0), m_mast, Vector3.ZERO, 6)
+	var row_mast := MeshKit.cylinder(_body, 0.045, 0.08, mh, Vector3(0.0, _deck_y + mh * 0.5, 0.0), m_mast, Vector3.ZERO, 6)
+	_masts.append(row_mast)
 	_flag = MeshKit.box(_body, Vector3(0.42, 0.22, 0.03), Vector3(-0.25, _deck_y + mh + 0.08, 0.0), _flag_mat())
 	_rudder = MeshKit.box(_body, Vector3(0.08, hh * 0.7, w * 0.14), Vector3(-len * 0.50, -hh * 0.2, 0.0), m_dark)
 

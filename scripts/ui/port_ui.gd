@@ -337,9 +337,18 @@ func _build_ship_card(sid: String) -> Control:
 	var comp_parts := []
 	for c in GameData.COMPONENTS:
 		comp_parts.append("%s %d/%d" % [GameData.component_name(str(c)), int(round(float(comps.get(c, 0.0)))), int(round(state.max_component_hp(cls, str(c))))])
-	v.add_child(UiKit.wrap_label("جان بدنه: %d/%d  |  سرعت پایه: %d گره  |  خدمه: %d  |  جایگاه سلاح: %d  |  ظرفیت بار: %d  |  چابکی: %s" % [
-		int(round(float(comps.get("hull", 0.0)))), int(round(float(def["hull_hp"]))), int(def["speed_kn"]), int(def["crew"]),
-		int(def["weapon_slots"]), int(def["cargo"]), str(def["agility_fa"])], 15))
+	v.add_child(UiKit.wrap_label("جان بدنه: %d/%d  |  سرعت پایه: %d گره  |  شتاب: %.2f  |  مانور: %d°/s  |  جرم: %d  |  شعاع برخورد: %d" % [
+		int(round(float(comps.get("hull", 0.0)))), int(round(float(def["hull_hp"]))), int(def["speed_kn"]), float(def.get("acceleration", 0.0)),
+		int(def.get("turning_speed", 0)), int(def.get("mass", 0)), int(def.get("collision_radius", 0))], 15))
+	v.add_child(UiKit.wrap_label("زره: %s (%d٪ کاهش آسیب)  |  خدمه: %d/%d  |  جایگاه سلاح: %d  |  مهمات: %d  |  ظرفیت بار: %d/%d" % [
+		str(def.get("armor_name_fa", def.get("armor", ""))), int(round(float(def.get("armor_reduction", 0.0)) * 100.0)),
+		int(def["crew"]), int(def.get("crew_capacity", def["crew"])), int(def["weapon_slots"]), int(def["ammo_capacity"]),
+		int(def["cargo"]), int(def.get("cargo_capacity", def["cargo"]))], 15))
+	v.add_child(UiKit.wrap_label("ظرفیت آذوقه: %d  |  ظرفیت آب: %d  |  مصرف آذوقه/آب: %.1f/%.1f در دقیقه  |  تجهیزات: وزن %d، اثر بر سرعت %d٪" % [
+		int(def.get("food_capacity", 0)), int(def.get("water_capacity", 0)),
+		float(def.get("food_consumption_per_min", 0.0)), float(def.get("water_consumption_per_min", 0.0)),
+		int(def.get("equipment_weight", 0)), int(round(float(def.get("equipment_speed_effect", 0.0)) * 100.0))], 15))
+	v.add_child(UiKit.wrap_label("چابکی: %s" % str(def["agility_fa"]), 13, UiKit.COL_DIM))
 	var wnames := []
 	for wk in def["weapons"]:
 		var wd: Dictionary = GameData.WEAPONS[str(wk)]

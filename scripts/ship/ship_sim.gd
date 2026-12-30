@@ -3,7 +3,7 @@ extends RefCounted
 ## شبیه‌سازی منطقی کشتی، بدون وابستگی به صحنه و رندر؛ برای تست و اجرای بازی یکسان است.
 ## موقعیت روی صفحه XZ است: pos.x → x، pos.y → z. جهت ۰ یعنی حرکت به سمت +X.
 
-const COMPONENTS := ["hull", "sail", "mast", "rudder", "deck", "magazine"]
+const COMPONENTS := ["hull", "sail", "mast", "rudder", "deck", "magazine", "rope", "weapon"]
 const KNOT_TO_MPS := 0.514444
 const DISPLAY_SPEED_SCALE := 1.75
 const ACCEL_KNOTS_PER_SEC := 3.0
@@ -48,6 +48,9 @@ var ram_front_angle := deg_to_rad(45.0)
 var ram_side_mult := 0.15
 var ram_self_damage := 0.0
 var base_speed_kn := 0.0
+var accel_kn_per_sec := 3.0
+var mass := 60.0
+var turning_speed_deg := 12.0
 var agility := 1.0
 var crew := 0
 var weapon_slots := 0
@@ -111,6 +114,9 @@ static func create_player(p_ship_class: String, saved_components: Dictionary = {
 	sim.id = p_id if p_id != "" else Ids.new_id("ship")
 	sim.base_speed_kn = float(def["speed_kn"])
 	sim.agility = float(def["agility"])
+	sim.accel_kn_per_sec = float(def.get("acceleration", 1.0)) * 3.0
+	sim.mass = float(def.get("mass", 60.0))
+	sim.turning_speed_deg = float(def.get("turning_speed", 12.0))
 	sim.crew = int(def["crew"])
 	sim.weapon_slots = int(def["weapon_slots"])
 	sim.upgrade = p_upgrade
@@ -147,6 +153,9 @@ static func create_enemy(enemy_key: String, p_id: String = "") -> ShipSim:
 	sim.id = p_id if p_id != "" else Ids.new_id("ship")
 	sim.base_speed_kn = float(def["speed_kn"])
 	sim.agility = float(def["agility"])
+	sim.accel_kn_per_sec = float(def.get("acceleration", 0.8)) * 3.0
+	sim.mass = float(def.get("mass", 40.0))
+	sim.turning_speed_deg = float(def.get("turning_speed", 10.0))
 	sim.crew = int(def.get("crew", 6))
 	sim.enemy_accuracy = float(def["accuracy"])
 	sim.length = float(def.get("length", 12.0))
@@ -154,7 +163,7 @@ static func create_enemy(enemy_key: String, p_id: String = "") -> ShipSim:
 	sim.mast_h = float(def.get("mast_h", 7.0))
 	sim.colors = def.get("colors", {})
 	var hull: float = float(def["hull_hp"])
-	sim.comp_max = {"hull": hull, "sail": hull * 0.45, "mast": hull * 0.35, "rudder": hull * 0.25, "deck": hull * 0.45, "magazine": hull * 0.30}
+	sim.comp_max = {"hull": hull, "sail": hull * 0.45, "mast": hull * 0.35, "rudder": hull * 0.25, "deck": hull * 0.45, "magazine": hull * 0.30, "rope": hull * 0.20, "weapon": hull * 0.25}
 	sim.comp_hp = sim.comp_max.duplicate()
 	sim.weapons.append({
 		"key": "enemy_weapon", "name_fa": str(def["weapon_name_fa"]),
@@ -199,12 +208,16 @@ func hull_ratio() -> float:
 
 
 ## ضریب سرعت بارگذاری سلاح‌ها: آتش‌سوزی و آسیب شدید عرشه سرعت شلیک را کم می‌کند.
+## آسیب سلاح هم بارگذاری را کندتر می‌کند و در صورت نابودی سلاح، شلیک ممکن نیست.
 func weapon_performance_mult() -> float:
 	var m := 1.0
 	if burn_time_left > 0.0:
 		m *= BURN_RELOAD_MULT
 	if component_ratio("deck") < DECK_LOW_RATIO:
 		m *= DECK_RELOAD_MULT
+	var wr := component_ratio("weapon")
+	if wr < 1.0:
+		m *= (1.0 + (1.0 - wr) * 0.5)
 	return m
 
 
@@ -216,9 +229,14 @@ func armor_turn_mult() -> float:
 	return float(GameData.ARMOR_TYPES.get(armor_key, GameData.ARMOR_TYPES["wood"])["turn_mult"])
 
 
+## ضریب سرعت بر اثر آسیب بدنه (نفوذ آب): ۱ در سلامت کامل تا ۰٫۴ در بدنهٔ تقریباً نابود.
+func hull_speed_factor() -> float:
+	return lerpf(0.4, 1.0, component_ratio("hull"))
+
+
 ## نرخ چرخش (درجه بر ثانیه): چابکی کشتی × اثر سکان × اثر زره.
 func turn_rate_deg_per_sec() -> float:
-	return BASE_TURN_DEG_PER_SEC * agility * WindModel.rudder_factor(component_ratio("rudder")) * armor_turn_mult()
+	return turning_speed_deg * agility * WindModel.rudder_factor(component_ratio("rudder"))
 
 
 ## ضریب بازبودن بادبان: پُر ۱، نیمه ۰٫۵، جمع ۰ (یا مقدار پیوستهٔ sail_hoist).
@@ -261,9 +279,9 @@ func propulsion(wind_dir: float, wind_strength: float) -> float:
 	var best := 0.0
 	var trim := sail_trim()
 	if trim > 0.0:
-		best = WindModel.sail_propulsion(heading, wind_dir, wind_strength, component_ratio("sail"), component_ratio("mast")) * trim
+		best = WindModel.sail_propulsion(heading, wind_dir, wind_strength, component_ratio("sail"), component_ratio("mast"), component_ratio("rope")) * trim
 	if rowing:
-		best = maxf(best, WindModel.oar_propulsion())
+		best = maxf(best, WindModel.oar_propulsion(crew))
 	return best
 
 
@@ -272,10 +290,11 @@ func target_speed_kn(wind_dir: float, wind_strength: float, weather_key: String)
 		return 0.0
 	var weather_speed: float = float(GameData.WEATHERS.get(weather_key, {}).get("speed_mult", 1.0))
 	var armor := armor_speed_mult()
+	var hull := hull_speed_factor()
 	# دندهٔ عقب: throttle منفی یعنی حرکت با سرعت کم به عقب.
 	if throttle < -0.001:
-		return -base_speed_kn * REVERSE_SPEED_FACTOR * clampf(-throttle, 0.0, 1.0) * weather_speed * armor
-	return base_speed_kn * propulsion(wind_dir, wind_strength) * weather_speed * armor * clampf(throttle, 0.0, 1.0)
+		return -base_speed_kn * REVERSE_SPEED_FACTOR * clampf(-throttle, 0.0, 1.0) * weather_speed * armor * hull
+	return base_speed_kn * propulsion(wind_dir, wind_strength) * weather_speed * armor * hull * clampf(throttle, 0.0, 1.0)
 
 
 ## پیشرفت پر شدن دوبارهٔ سلاح شمارهٔ i (برای نمایش در HUD).
@@ -303,7 +322,7 @@ func update_movement(dt: float, wind_dir: float, wind_strength: float, weather_k
 	heading = wrapf(heading + deg_to_rad(turn_rate_deg_per_sec()) * clampf(turn_input, -1.0, 1.0) * dt, -PI, PI)
 	var want := target_speed_kn(wind_dir, wind_strength, weather_key)
 	if speed_kn < want:
-		speed_kn = minf(want, speed_kn + ACCEL_KNOTS_PER_SEC * dt)
+		speed_kn = minf(want, speed_kn + accel_kn_per_sec * dt)
 	else:
 		speed_kn = maxf(want, speed_kn - DECEL_KNOTS_PER_SEC * dt)
 	pos += Vector2(cos(heading), sin(heading)) * speed_mps() * dt
@@ -325,6 +344,10 @@ func apply_damage_to(component: String, amount: float) -> Dictionary:
 		var extra := apply_damage_to("hull", max_component_hp("hull") * MAGAZINE_EXPLOSION_RATIO)
 		result["explosion_damage"] = extra["damage"]
 		result["sunk"] = extra["sunk"]
+		# آسیب جانبی انفجار به دیگر اجزا
+		for side_comp in ["deck", "sail", "rope", "weapon"]:
+			if comp_hp.has(side_comp):
+				apply_damage_to(side_comp, max_component_hp(side_comp) * 0.10)
 	if component == "hull" and after <= 0.0 and alive:
 		alive = false
 		sunk = true
@@ -381,6 +404,10 @@ func tick_weapons(dt: float, weather_key: String, rng: RandomNumberGenerator, al
 		var w: Dictionary = weapons[i]
 		if dist > float(w["range"]):
 			continue
+		# سلاح آسیب‌دیده: شلیک نمی‌کند یا قدرت کمتر
+		var weapon_ratio := component_ratio("weapon")
+		if weapon_ratio <= 0.05:
+			continue
 		cooldowns[i] = float(w["reload"]) * weapon_performance_mult()
 		var weights: Dictionary = w.get("component_weights", {})
 		var salvo := maxi(1, int(w.get("salvo", 1)))
@@ -399,7 +426,7 @@ func tick_weapons(dt: float, weather_key: String, rng: RandomNumberGenerator, al
 				chance = clampf(HitCalc.final_chance(dist, float(w["range"]), weather_key, target.speed_kn) * float(w.get("accuracy_mult", 1.0)), HitCalc.MIN_CHANCE, HitCalc.MAX_CHANCE)
 			if rng.randf() <= chance:
 				shot["hit"] = true
-				var res: Dictionary = target.apply_hit(float(w["damage"]), rng, upgrade, "", weights)
+				var res: Dictionary = target.apply_hit(float(w["damage"]) * weapon_ratio, rng, upgrade, "", weights)
 				shot["damage"] = res["damage"]
 				shot["component"] = res["component"]
 				shot["sunk"] = res["sunk"]

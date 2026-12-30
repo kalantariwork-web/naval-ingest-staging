@@ -83,6 +83,41 @@ func test_burn_and_deck_reduce_weapon_performance() -> void:
 	check_near(sim.weapon_performance_mult(), ShipSim.DECK_RELOAD_MULT, 0.001, "عرشه آسیب‌دیده: ۲۵٪ کندتر")
 
 
+func test_rope_damage_reduces_propulsion() -> void:
+	var sim := ShipSim.create_player("warship")
+	var before: float = WindModel.rope_factor(sim.component_ratio("rope"))
+	check_near(before, 1.0, 0.001, "طناب سالم")
+	sim.apply_damage_to("rope", sim.max_component_hp("rope") * 0.5)
+	var after: float = WindModel.rope_factor(sim.component_ratio("rope"))
+	check(after < before, "طناب آسیب‌دیده کارایی بادبان را کم می‌کند")
+	check(after >= WindModel.ROPE_DAMAGE_FLOOR, "کف کارایی طناب")
+
+
+func test_weapon_damage_disables_firing() -> void:
+	var shooter := ShipSim.create_player("ship_rocketship")
+	var target := ShipSim.create_enemy("heavy_pirate")
+	shooter.pos = Vector2.ZERO
+	target.pos = Vector2(50.0, 0.0)
+	shooter.target = target
+	shooter.apply_damage_to("weapon", shooter.max_component_hp("weapon") * 0.99)
+	var shots := shooter.tick_weapons(0.1, "clear", RandomNumberGenerator.new())
+	check_eq(shots.size(), 0, "سلاح نابودشده شلیک نمی‌کند")
+	check(shooter.weapon_performance_mult() > 1.0, "آسیب سلاح بارگذاری را کندتر می‌کند")
+
+
+func test_magazine_explosion_side_damage() -> void:
+	var sim := ShipSim.create_player("warship")
+	var deck_before: float = float(sim.comp_hp["deck"])
+	var sail_before: float = float(sim.comp_hp["sail"])
+	var rope_before: float = float(sim.comp_hp["rope"])
+	var weapon_before: float = float(sim.comp_hp["weapon"])
+	sim.apply_damage_to("magazine", 99999.0)
+	check_near(float(sim.comp_hp["deck"]), deck_before - sim.max_component_hp("deck") * 0.10, 0.001, "انفجار به عرشه")
+	check_near(float(sim.comp_hp["sail"]), sail_before - sim.max_component_hp("sail") * 0.10, 0.001, "انفجار به بادبان")
+	check_near(float(sim.comp_hp["rope"]), rope_before - sim.max_component_hp("rope") * 0.10, 0.001, "انفجار به طناب")
+	check_near(float(sim.comp_hp["weapon"]), weapon_before - sim.max_component_hp("weapon") * 0.10, 0.001, "انفجار به سلاح")
+
+
 func test_auto_fire_respects_range_and_reload() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -94,7 +129,7 @@ func test_auto_fire_respects_range_and_reload() -> void:
 	shooter.target = target
 	var shots := shooter.tick_weapons(0.1, "clear", rng)
 	check_eq(shots.size(), 5, "رگبار چهارتایی راکت + کمان سنگین در برد شلیک کردند")
-	check_near(shooter.cooldowns[0], 4.0, 0.001, "بارگذاری رگبار راکت ۴ ثانیه")
+	check_near(shooter.cooldowns[0], 3.0, 0.001, "بارگذاری رگبار راکت ۳ ثانیه")
 	check_near(shooter.cooldowns[1], 3.0, 0.001, "بارگذاری کمان سنگین ۳ ثانیه")
 	var shots2 := shooter.tick_weapons(0.1, "clear", rng)
 	check_eq(shots2.size(), 0, "در حال بارگذاری: شلیک نمی‌شود")

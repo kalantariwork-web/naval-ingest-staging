@@ -65,7 +65,7 @@ func test_weapon_specs() -> void:
 		"steam_cannon": [500.0, 6.5, 320.0, 1],
 		"naval_ballista": [380.0, 5.5, 360.0, 1],
 		"catapult": [280.0, 9.0, 280.0, 1],
-		"rocket_rack": [60.0, 4.0, 230.0, 4],
+		"rocket_rack": [60.0, 3.0, 230.0, 4],
 		"heavy_harpoon": [150.0, 8.0, 220.0, 1],
 		"fire_pot": [90.0, 10.0, 140.0, 1],
 		"heavy_bow": [40.0, 3.0, 180.0, 1],
@@ -202,3 +202,98 @@ func test_enemy_component_hp_scale_with_hull() -> void:
 	check(e.max_component_hp("sail") > 0.0 and e.max_component_hp("sail") < e.max_component_hp("hull"), "اجزای دشمن جان مستقل و کمتر از بدنه دارند")
 	for c in ShipSim.COMPONENTS:
 		check_near(e.component_ratio(str(c)), 1.0, 0.001, "جزء %s در شروع سالم است" % str(c))
+
+
+func test_hull_damage_reduces_speed() -> void:
+	var fresh := ShipSim.create_player("ship_steamboat")
+	var damaged := ShipSim.create_player("ship_steamboat")
+	damaged.apply_damage_to("hull", damaged.comp_hp["hull"] * 0.5)
+	var v_fresh := fresh.target_speed_kn(0.0, 0.8, "clear")
+	var v_damaged := damaged.target_speed_kn(0.0, 0.8, "clear")
+	check(v_damaged < v_fresh, "آسیب بدنه سرعت را کم می‌کند")
+	check(v_damaged > 0.0, "کشتی آسیب‌دیده هنوز حرکت می‌کند")
+
+
+func test_oar_moves_against_headwind() -> void:
+	var sim := ShipSim.create_player("ship_ram")
+	sim.rowing = true
+	sim.sail_state = "furled"
+	sim.sail_hoist = 0.0
+	# باد مخالف (wind_dir = PI) نباید کشتی پارویی را متوقف کند
+	var speed := sim.target_speed_kn(PI, 0.8, "clear")
+	check(speed > 0.0, "کشتی پارویی در باد مخالف هنوز حرکت می‌کند")
+	check_near(speed, sim.base_speed_kn * WindModel.oar_propulsion(sim.crew) * sim.armor_speed_mult(), 0.001, "سرعت پارو مستقل از باد")
+	# باد موافق هم همان سرعت را می‌دهد (مستقل از باد)
+	var tail := sim.target_speed_kn(0.0, 0.8, "clear")
+	check_near(tail, speed, 0.001, "باد موافق سرعت پارو را عوض نمی‌کند")
+
+
+func test_ship_view_weapon_nodes() -> void:
+	# هر کشتی بازیکن سلاح خود را در مدل سه‌بعدی دارد (گرهٔ WeaponSystem)
+	for cls in GameData.SHIP_ORDER:
+		var sim := ShipSim.create_player(cls)
+		var packed: PackedScene = load("res://scenes/ships/Ship.tscn")
+		check(packed != null, "صحنهٔ Ship بارگذاری شد")
+		var view = packed.instantiate()
+		view.setup(sim)
+		var ws = view.find_child("WeaponSystem", true, false)
+		check(ws != null, "WeaponSystem برای %s" % cls)
+		if ws != null:
+			check(ws.get_child_count() > 0, "WeaponSystem %s دارای مش است" % cls)
+		view.queue_free()
+
+func test_weapon_reload_timing_matches_data() -> void:
+	# زمان بارگذاری انیمیشن = زمان بارگذاری داده
+	for cls in GameData.SHIP_ORDER:
+		var def: Dictionary = GameData.SHIPS[cls]
+		var weapons: Array = def.get("weapons", [])
+		if weapons.is_empty():
+			continue
+		var wkey: String = str(weapons[0])
+		var wd: Dictionary = GameData.WEAPONS[wkey]
+		var sim := ShipSim.create_player(cls)
+		# پیشرفت بارگذاری باید total = reload * weapon_performance_mult
+		var pr: Dictionary = sim.weapon_reload_progress(0)
+		check_near(float(pr.get("total", 0.0)), float(wd["reload"]) * sim.weapon_performance_mult(), 0.001, "زمان بارگذاری %s" % cls)
+
+func test_ship_weapon_placement() -> void:
+	var expected := {
+		"ship_steamboat": "SteamCannon",
+		"ship_ballista": "BallistaBase",
+		"ship_catapult": "CatapultArm",
+		"ship_rocketship": "RocketLauncher",
+		"ship_ram": "RamTip",
+	}
+	for cls in GameData.SHIP_ORDER:
+		var sim := ShipSim.create_player(cls)
+		var packed: PackedScene = load("res://scenes/ships/Ship.tscn")
+		check(packed != null, "صحنهٔ Ship بارگذاری شد")
+		var view = packed.instantiate()
+		view.setup(sim)
+		var ws = view.find_child("WeaponSystem", true, false)
+		check(ws != null, "WeaponSystem برای %s" % cls)
+		if ws != null:
+			var node_name: String = str(expected[cls])
+			var node = ws.find_child(node_name, true, false)
+			check(node != null, "%s دارای %s در جای ثابت" % [cls, node_name])
+		view.queue_free()
+
+func test_weapon_reload_animation_sync() -> void:
+	# انیمیشن بارگذاری باید با زمان داده یکی باشد (پیشرفت 0→1 در total)
+	for cls in GameData.SHIP_ORDER:
+		var def: Dictionary = GameData.SHIPS[cls]
+		var weapons: Array = def.get("weapons", [])
+		if weapons.is_empty():
+			continue
+		var wkey: String = str(weapons[0])
+		var wd: Dictionary = GameData.WEAPONS[wkey]
+		var sim := ShipSim.create_player(cls)
+		var pr0: Dictionary = sim.weapon_reload_progress(0)
+		check_near(float(pr0.get("total", 0.0)), float(wd["reload"]) * sim.weapon_performance_mult(), 0.001, "زمان بارگذاری %s" % cls)
+		# پیشرفت بین 0 و 1
+		check(float(pr0.get("ratio", 0.0)) >= 0.0 and float(pr0.get("ratio", 0.0)) <= 1.0, "پیشرفت معتبر %s" % cls)
+
+func test_armor_reduces_damage() -> void:
+	var red := Combat.armor_factor("heavy_plating")
+	check(red < 1.0, "زره آسیب را کاهش می‌دهد")
+	check(red == 0.65, "ضریب کاهش پوشش سنگین ۳۵٪ است")

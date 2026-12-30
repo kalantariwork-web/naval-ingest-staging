@@ -16,6 +16,7 @@ const WEAK_FACTOR_MAX := 0.40
 const SAIL_DAMAGE_FLOOR := 0.30
 const MAST_DAMAGE_FLOOR := 0.35
 const RUDDER_DAMAGE_FLOOR := 0.25
+const ROPE_DAMAGE_FLOOR := 0.30
 const OAR_FACTOR := 0.42
 
 
@@ -88,11 +89,19 @@ static func rudder_factor(rudder_ratio: float) -> float:
 	return lerpf(RUDDER_DAMAGE_FLOOR, 1.0, clampf(rudder_ratio, 0.0, 1.0))
 
 
-## ضریب حرکت با بادبان با در نظر گرفتن سلامت بادبان و دکل.
-static func sail_propulsion(ship_heading_rad: float, wind_dir_rad: float, wind_strength: float, sail_ratio: float, mast_ratio: float) -> float:
-	return wind_factor(ship_heading_rad, wind_dir_rad, wind_strength) * sail_factor(sail_ratio) * mast_factor(mast_ratio)
+## آسیب طناب: کارایی بادبان را کم می‌کند (کف ۳۰٪).
+static func rope_factor(rope_ratio: float) -> float:
+	return lerpf(ROPE_DAMAGE_FLOOR, 1.0, clampf(rope_ratio, 0.0, 1.0))
+
+
+## ضریب حرکت با بادبان با در نظر گرفتن سلامت بادبان، دکل و طناب.
+static func sail_propulsion(ship_heading_rad: float, wind_dir_rad: float, wind_strength: float, sail_ratio: float, mast_ratio: float, rope_ratio: float = 1.0) -> float:
+	return wind_factor(ship_heading_rad, wind_dir_rad, wind_strength) * sail_factor(sail_ratio) * mast_factor(mast_ratio) * rope_factor(rope_ratio)
 
 
 ## ضریب حرکت با پارو؛ در باد ضعیف یا برای فرار کاربرد دارد.
-static func oar_propulsion() -> float:
-	return OAR_FACTOR
+static func oar_propulsion(crew: int = 8) -> float:
+	if crew <= 0:
+		return 0.0
+	var scale := clampf(sqrt(float(crew) / 8.0), 0.0, 1.0)
+	return OAR_FACTOR * scale

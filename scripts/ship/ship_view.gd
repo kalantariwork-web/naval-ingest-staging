@@ -62,6 +62,7 @@ func _build() -> void:
 		_:
 			_build_archer(m_hull, m_hull_dark, m_deck, m_deck_dark, m_mast, m_sail, m_metal, m_rope, m_lantern)
 	_build_crew(deck_col, hull_col)
+	_add_weapon_visuals(m_metal, m_hull_dark, m_gold, m_rope, m_deck, m_deck_dark)
 	_build_flames()
 	if not sim.is_player:
 		_build_health_bar()
@@ -98,6 +99,7 @@ func _build_light(m_hull: Material, m_dark: Material, m_deck: Material, m_deck_d
 	var mh := sim.mast_h
 	var mast := Node3D.new()
 	mast.name = "Mast"
+	_masts.append(mast)
 	mast.position = Vector3(len * 0.08, _deck_y, 0.0)
 	_body.add_child(mast)
 	MeshKit.cylinder(mast, 0.055, 0.13, mh, Vector3(0.0, mh * 0.5, 0.0), m_mast, Vector3.ZERO, 8)
@@ -277,6 +279,50 @@ func _apply_state_visuals() -> void:
 		rnode.scale = Vector3(r * (0.7 + 0.3 * sr), 1.0, r * (0.7 + 0.3 * sr))
 	if _rudder != null:
 		_rudder.visible = sim.component_ratio("rudder") > 0.05
+		_rudder.rotation.z = (1.0 - sim.component_ratio("rudder")) * 0.6
+	# سلاح‌ها: نمای آسیب‌دیده و از کارافتادگی (خم/افتاده) و پنهان‌سازی در نابودی
+	var weapon_ratio := sim.component_ratio("weapon")
+	var has_weapon := sim.max_component_hp("weapon") > 0.0
+	for entry in _weapon_nodes:
+		var node: Node3D = entry["root"]
+		var cls: String = str(entry.get("class", ""))
+		if not sim.alive:
+			node.visible = false
+			continue
+		if not has_weapon:
+			# دژکوب سلاح شلیک ندارد؛ نوک همیشه سالم
+			node.visible = true
+			node.rotation.x = 0.0
+			continue
+		if weapon_ratio <= 0.05:
+			# نابودشده: افتاده و شکسته
+			node.visible = true
+			node.rotation.x = 1.35
+			node.position.y = _deck_y - 0.15
+		else:
+			node.visible = true
+			node.position.y = _deck_y
+			if weapon_ratio <= 0.5:
+				node.rotation.x = (0.5 - weapon_ratio) * 1.1
+			else:
+				node.rotation.x = 0.0
+	# طناب پاره: طناب‌های نگه‌دارنده کج/پنهان
+	var rope_ratio := sim.component_ratio("rope")
+	for rn in _rope_nodes:
+		if rn is MeshInstance3D:
+			var rnode := rn as MeshInstance3D
+			rnode.visible = sim.alive and rope_ratio > 0.05
+			if rope_ratio <= 0.5 and rope_ratio > 0.05:
+				rnode.scale.y = 0.5 + rope_ratio
+		# دکل کج/شکسته بر اساس آسیب دکل
+	var mast_ratio := sim.component_ratio("mast")
+	for m in _masts:
+		if m is Node3D:
+			(m as Node3D).visible = mast_ratio > 0.05
+			if mast_ratio <= 0.05:
+				continue
+			var tilt := (1.0 - mast_ratio) * 0.7
+			(m as Node3D).rotation.x = tilt
 	for c in _crew:
 		(c["node"] as Node3D).visible = sim.alive
 	var burning := sim.burn_time_left > 0.0 and sim.alive
@@ -322,6 +368,7 @@ func _process(delta: float) -> void:
 		_flag.position.z = sin(_phase * 2.6 + sim.pos.x * 0.15) * 0.05
 	_update_crew(delta)
 	_update_flames()
+	_update_weapons(delta)
 	_apply_state_visuals()
 
 
@@ -351,6 +398,41 @@ func _update_crew(delta: float) -> void:
 			node.rotation.z = 0.0
 
 
+func _update_weapons(delta: float) -> void:
+	if not sim.alive:
+		return
+	for entry in _weapon_nodes:
+		var root: Node3D = entry["root"]
+		var arm: Node3D = entry.get("arm", null)
+		var cls: String = str(entry.get("class", ""))
+		# هدف‌گیری: چرخش سلاح به سمت هدف با محدودیت زاویه
+		if sim.target != null and sim.target.alive:
+			var world_angle := atan2(sim.target.pos.x - sim.pos.x, sim.target.pos.y - sim.pos.y)
+			var rel := wrapf(world_angle - sim.heading, -PI, PI)
+			rel = clampf(rel, -0.65, 0.65)
+			root.rotation.y = lerpf(root.rotation.y, rel, clampf(delta * 4.0, 0.0, 1.0))
+		# بارگذاری: پیشرفت بر اساس زمان بارگذاری داده (با اثر آسیب)
+		var progress := 0.0
+		if sim.weapons.size() > 0:
+			var pr := sim.weapon_reload_progress(0)
+			progress = float(pr.get("ratio", 0.0))
+		if cls == "ship_catapult" and arm != null:
+			arm.rotation.z = lerpf(0.9, 0.35, progress)
+		elif cls == "ship_ballista":
+			# کشیدن بازوی بالستیک: چرخش بازوها با پیشرفت
+			for ch in root.get_children():
+				if ch.name == "BallistaArms":
+					ch.rotation.x = lerpf(0.6, 0.0, progress)
+		elif cls == "ship_rocketship":
+			# پر شدن لانچر: راکت‌ها با پیشرفت بارگذاری بزرگ می‌شوند
+			var rlist: Array = entry.get("rockets", [])
+			for rnode in rlist:
+				if rnode is Node3D:
+					var rr: Node3D = rnode
+					rr.scale.y = lerpf(0.35, 1.0, progress)
+					rr.visible = progress > 0.05
+
+
 func _update_flames() -> void:
 	if not sim.alive or sim.burn_time_left <= 0.0:
 		return
@@ -359,3 +441,108 @@ func _update_flames() -> void:
 		var ph: float = float(f["phase"]) + _phase * 9.0
 		node.scale.y = 0.85 + 0.28 * sin(ph)
 		node.rotation.y = _phase * 1.5 + float(f["phase"])
+
+
+## سلاح‌های روی عرشه: مدل سه‌بعدی با جای ثابت و گرهٔ هدف‌گیری.
+func _add_weapon_visuals(m_metal: Material, m_dark: Material, m_gold: Material, m_rope: Material, m_deck: Material, m_deck_d: Material) -> void:
+	if _body == null or sim == null:
+		return
+	var len := sim.length
+	var w := sim.width
+	var wd := w * 0.70
+	var cls := sim.ship_class
+	var m_wood := MeshKit.material(Color(0.52, 0.36, 0.22), 0.92)
+	var m_wood_dark := MeshKit.material(Color(0.34, 0.24, 0.14), 0.95)
+	var m_iron := MeshKit.material(Color(0.18, 0.19, 0.21), 0.50, 0.55)
+	var m_brass := MeshKit.material(Color(0.72, 0.55, 0.22), 0.45, 0.60)
+	var root := Node3D.new()
+	root.name = "WeaponSystem"
+	_body.add_child(root)
+	root.position = Vector3(0.0, _deck_y, 0.0)
+	var arm: Node3D = null
+	var rockets: Array = []
+	match cls:
+		"ship_steamboat":
+			# چهار توپ سنگین روی عرشه با گاری چوبی و لولهٔ فلزی
+			for side in [-1.0, 1.0]:
+				for i in 2:
+					var cx: float = -len * 0.12 + float(i) * len * 0.22
+					var cz: float = float(side) * wd * 0.30
+					var carriage := MeshKit.box(root, Vector3(1.1, 0.22, 0.75), Vector3(cx, 0.11, cz), m_wood)
+					carriage.name = "CannonCarriage"
+					var wheel1 := MeshKit.cylinder(root, 0.16, 0.16, 0.06, Vector3(cx - 0.32, 0.05, cz + 0.32), m_wood_dark, Vector3(PI * 0.5, 0.0, 0.0), 8)
+					wheel1.name = "Wheel"
+					var wheel2 := MeshKit.cylinder(root, 0.16, 0.16, 0.06, Vector3(cx + 0.32, 0.05, cz + 0.32), m_wood_dark, Vector3(PI * 0.5, 0.0, 0.0), 8)
+					wheel2.name = "Wheel"
+					var wheel3 := MeshKit.cylinder(root, 0.16, 0.16, 0.06, Vector3(cx - 0.32, 0.05, cz - 0.32), m_wood_dark, Vector3(PI * 0.5, 0.0, 0.0), 8)
+					wheel3.name = "Wheel"
+					var wheel4 := MeshKit.cylinder(root, 0.16, 0.16, 0.06, Vector3(cx + 0.32, 0.05, cz - 0.32), m_wood_dark, Vector3(PI * 0.5, 0.0, 0.0), 8)
+					wheel4.name = "Wheel"
+					var barrel := MeshKit.cylinder(root, 0.10, 0.15, 1.5, Vector3(cx, 0.30, cz + side * 0.15), m_iron, Vector3(PI * 0.5, 0.0, 0.0), 10)
+					barrel.name = "SteamCannon"
+					MeshKit.cylinder(root, 0.12, 0.12, 0.2, Vector3(cx, 0.30, cz + side * 0.95), m_brass, Vector3(PI * 0.5, 0.0, 0.0), 8)
+			# زوبین سنگین مرکزی
+			var harp_base := MeshKit.box(root, Vector3(0.9, 0.28, 0.9), Vector3(0.0, 0.14, 0.0), m_wood)
+			harp_base.name = "HarpoonBase"
+			var harp_arm := MeshKit.cylinder(root, 0.05, 0.08, 2.4, Vector3(0.0, 0.40, 0.0), m_iron, Vector3(PI * 0.5, 0.0, 0.0), 8)
+			harp_arm.name = "HeavyHarpoon"
+		"ship_ballista":
+			var base_b := MeshKit.box(root, Vector3(2.0, 0.40, 0.6), Vector3(0.0, 0.20, 0.0), m_wood)
+			base_b.name = "BallistaBase"
+			MeshKit.box(root, Vector3(0.4, 0.25, 0.4), Vector3(-0.6, 0.45, 0.0), m_wood_dark)
+			MeshKit.box(root, Vector3(0.4, 0.25, 0.4), Vector3(0.6, 0.45, 0.0), m_wood_dark)
+			var arms := Node3D.new()
+			arms.name = "BallistaArms"
+			root.add_child(arms)
+			arms.position = Vector3(0.0, 0.45, 0.0)
+			MeshKit.cylinder(arms, 0.04, 0.06, 1.6, Vector3(0.0, 0.0, 0.5), m_wood_dark, Vector3(0.0, 0.0, 0.0), 6)
+			MeshKit.cylinder(arms, 0.04, 0.06, 1.6, Vector3(0.0, 0.0, -0.5), m_wood_dark, Vector3(0.0, 0.0, 0.0), 6)
+			var bolt := MeshKit.cylinder(root, 0.05, 0.09, 2.6, Vector3(0.0, 0.42, 0.0), m_iron, Vector3(PI * 0.5, 0.0, 0.0), 8)
+			bolt.name = "BallistaBolt"
+			# طناب کشش
+			MeshKit.cylinder(root, 0.012, 0.012, 1.2, Vector3(-0.7, 0.30, 0.0), m_rope, Vector3(0.0, 0.0, 0.35), 5)
+			MeshKit.cylinder(root, 0.012, 0.012, 1.2, Vector3(0.7, 0.30, 0.0), m_rope, Vector3(0.0, 0.0, -0.35), 5)
+		"ship_catapult":
+			var base_c := MeshKit.box(root, Vector3(1.0, 0.30, 1.6), Vector3(0.0, 0.15, 0.0), m_wood)
+			base_c.name = "CatapultBase"
+			MeshKit.box(root, Vector3(0.3, 0.4, 0.3), Vector3(-0.35, 0.35, 0.6), m_wood_dark)
+			MeshKit.box(root, Vector3(0.3, 0.4, 0.3), Vector3(0.35, 0.35, 0.6), m_wood_dark)
+			MeshKit.box(root, Vector3(0.3, 0.4, 0.3), Vector3(-0.35, 0.35, -0.6), m_wood_dark)
+			MeshKit.box(root, Vector3(0.3, 0.4, 0.3), Vector3(0.35, 0.35, -0.6), m_wood_dark)
+			arm = Node3D.new()
+			arm.name = "CatapultArm"
+			root.add_child(arm)
+			arm.position = Vector3(0.0, 0.30, 0.0)
+			var beam := MeshKit.cylinder(arm, 0.09, 0.13, 3.0, Vector3(0.0, 0.7, 0.0), m_wood_dark, Vector3(0.0, 0.0, 0.35), 8)
+			beam.name = "CatapultBeam"
+			# کاسهٔ پرتاب
+			MeshKit.box(arm, Vector3(0.5, 0.12, 0.5), Vector3(0.0, 2.0, 0.0), m_wood)
+			# طناب کشش
+			MeshKit.cylinder(arm, 0.015, 0.015, 1.6, Vector3(-0.4, 1.2, 0.0), m_rope, Vector3(0.0, 0.0, 0.3), 5)
+			MeshKit.cylinder(arm, 0.015, 0.015, 1.6, Vector3(0.4, 1.2, 0.0), m_rope, Vector3(0.0, 0.0, -0.3), 5)
+		"ship_rocketship":
+			for i in 2:
+				for j in 2:
+					var lx := -len * 0.08 + float(i) * len * 0.16
+					var lz := -wd * 0.12 + float(j) * wd * 0.24
+					var launcher := MeshKit.box(root, Vector3(1.0, 0.28, 0.30), Vector3(lx, 0.14, lz), m_wood)
+					launcher.name = "RocketLauncher"
+					# ریل فلزی
+					MeshKit.box(root, Vector3(1.0, 0.04, 0.06), Vector3(lx, 0.30, lz - 0.10), m_iron)
+					MeshKit.box(root, Vector3(1.0, 0.04, 0.06), Vector3(lx, 0.30, lz + 0.10), m_iron)
+					# راکت درون لانچر
+					var rocket := MeshKit.cylinder(root, 0.04, 0.06, 0.7, Vector3(lx, 0.32, lz), m_iron, Vector3(PI * 0.5, 0.0, 0.0), 6)
+					rocket.name = "Rocket"
+					rockets.append(rocket)
+		"ship_ram":
+			# نوک فلزی تقویت‌شده روی دماغه (روی بدنه)
+			var ram_base := MeshKit.box(root, Vector3(0.6, 0.5, 0.7), Vector3(len * 0.52, -_deck_y + 0.25, 0.0), m_iron)
+			ram_base.name = "RamBase"
+			var ram_tip := MeshKit.box(root, Vector3(0.25, 0.35, 0.45), Vector3(len * 0.58, -_deck_y + 0.30, 0.0), m_iron)
+			ram_tip.name = "RamTip"
+			MeshKit.box(root, Vector3(0.12, 0.12, 0.30), Vector3(len * 0.55, -_deck_y + 0.55, 0.0), m_brass)
+		_:
+			pass
+	_weapon_nodes.append({"root": root, "arm": arm, "class": cls, "rockets": rockets})
+	if arm != null:
+		arm.rotation.z = 0.35

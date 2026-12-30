@@ -14,7 +14,7 @@ const RESOURCE_NAMES_FA := {
 }
 
 # اجزای مستقل کشتی؛ جان هر جزء جداست.
-const COMPONENTS := ["hull", "sail", "mast", "rudder", "deck", "magazine"]
+const COMPONENTS := ["hull", "sail", "mast", "rudder", "deck", "magazine", "rope", "weapon"]
 const COMPONENT_NAMES_FA := {
 	"hull": "بدنه",
 	"sail": "بادبان",
@@ -22,6 +22,8 @@ const COMPONENT_NAMES_FA := {
 	"rudder": "سکان",
 	"deck": "عرشه",
 	"magazine": "انبار مهمات",
+	"rope": "طناب",
+	"weapon": "سلاح",
 }
 # وزن انتخاب جزء هنگام اصابت؛ مجموع ۱۰۰.
 const COMPONENT_HIT_WEIGHTS := {
@@ -31,6 +33,8 @@ const COMPONENT_HIT_WEIGHTS := {
 	"rudder": 10,
 	"deck": 10,
 	"magazine": 5,
+	"rope": 5,
+	"weapon": 5,
 }
 
 # زره‌ها: کاهش آسیب و جریمه سرعت و چابکی.

@@ -24,6 +24,11 @@ const SUITES := [
 	preload("res://tests/test_balloon.gd"),
 	preload("res://tests/test_quality.gd"),
 	preload("res://tests/test_warehouse_law.gd"),
+	preload("res://tests/test_between_waves.gd"),
+	preload("res://tests/test_objectives.gd"),
+	preload("res://tests/test_strait.gd"),
+	preload("res://tests/test_harbor_buildings.gd"),
+	preload("res://tests/test_enemy_roles.gd"),
 	preload("res://tests/test_mission_waves.gd"),
 	preload("res://tests/test_captain_level.gd"),
 ]

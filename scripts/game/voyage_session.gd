@@ -136,8 +136,18 @@ func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_valu
 		"food": int((ship.get("load", {}) as Dictionary).get("food", 0)),
 		"water": int((ship.get("load", {}) as Dictionary).get("water", 0)),
 	}
+	environment = GameData.mission_environment(mission_key)
 	turnaround = Vector2(float(mission["distance"]), 0.0)
 	obstacles = WorldLayout.obstacles(turnaround)
+	if environment == "strait":
+		var wall_step := 35.0
+		var wall_len := float(mission.get("distance", 400.0))
+		var i := 0
+		while float(i) * wall_step <= wall_len:
+			var z := float(i) * wall_step
+			obstacles.append({"pos": Vector2(-70.0, z), "radius": 18.0, "kind": "strait_wall", "name_fa": "صخره تنگه", "height": 8.0})
+			obstacles.append({"pos": Vector2(70.0, z), "radius": 18.0, "kind": "strait_wall", "name_fa": "صخره تنگه", "height": 8.0})
+			i += 1
 	weather = WeatherModel.new(str(mission["weather"]), deg_to_rad(float(mission["wind_dir_deg"])), rng)
 	waves = GameData.mission_waves(mission_key)
 	if waves.is_empty():
@@ -149,7 +159,6 @@ func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_valu
 	current_wave = 0
 	current_wave_index = 0
 	objective_type = GameData.mission_objective_type(mission_key)
-	environment = GameData.mission_environment(mission_key)
 	_enemies_spawn_wave(0)
 	traders.clear()
 	for tkey in mission.get("traders", []):
@@ -1178,10 +1187,33 @@ func _check_phase() -> void:
 	if not player.alive:
 		_finish("sunk")
 		return
+	if player.pos.distance_to(turnaround) <= NAV_REACHED_RADIUS:
+		objective_reached = true
+	if objective_type in ["reach_point", "break_blockade"] and objective_reached:
+		objective_met = true
+		if alive_enemies().is_empty():
+			combat_won = true
+			phase = "returning"
+			player.target = null
+			_add_log("به نقطهٔ هدف رسیدید. به بندر بازگردید.")
+			return
 	match phase:
 		"outbound":
 			var dist_turn := player.pos.distance_to(turnaround)
-			if dist_turn <= ENGAGE_RADIUS or nearest_alive_enemy_distance() <= ENEMY_DETECT_RADIUS:
+			# اگر همه دشمنان موج فعلی از بین رفتند و موج بعدی هست، فرصت بین موج‌ها.
+			if alive_enemies().is_empty() and current_wave + 1 < wave_count:
+				if phase != "between_waves":
+					phase = "between_waves"
+					between_waves = true
+					between_wave_repair_available = true
+					wave_break_left = 8.0
+					wave_transition_left = wave_break_left
+					_add_log("موج %d تمام شد. فرصت تعمیر و بارگیری." % (current_wave + 1))
+				return
+			var detect_radius := ENEMY_DETECT_RADIUS
+			if state != null and state.harbor != null:
+				detect_radius = int(round(float(detect_radius) * float(GameData.building_effect("lookout", state.harbor.building_level("lookout")).get("detection_mult", 1.0))))
+			if dist_turn <= ENGAGE_RADIUS or nearest_alive_enemy_distance() <= float(detect_radius):
 				phase = "combat"
 				_add_log("دشمن مشاهده شد! خدمه آماده شلیک شدند.")
 				if player.target == null or not player.target.alive:
@@ -1189,8 +1221,9 @@ func _check_phase() -> void:
 		"combat":
 			if player.target == null or not player.target.alive:
 				select_nearest_target()
-			if player.pos.distance_to(turnaround) <= NAV_REACHED_RADIUS:
-				objective_reached = true
+			for t in traders:
+				if not t.alive and objective_type in ["escort", "rescue_ship"]:
+					objective_failed = true
 			if alive_enemies().is_empty():
 				if current_wave + 1 < wave_count:
 					if phase != "between_waves":

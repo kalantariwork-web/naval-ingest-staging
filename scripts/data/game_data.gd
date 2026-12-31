@@ -224,6 +224,36 @@ const ENEMIES := {
 }
 const ENEMY_ORDER := ["fast_rowboat", "archer_boat", "heavy_pirate", "heavy_catapult", "fire_ship", "boarder_ship", "commander_ship"]
 
+const ENEMY_ROLE_ORDER := ["chaser", "sniper", "protector", "ambusher", "rammer", "fugitive"]
+
+const ENEMY_ROLES := {
+	"chaser": "fast_rowboat",
+	"sniper": "archer_boat",
+	"protector": "commander_ship",
+	"ambusher": "fire_ship",
+	"rammer": "boarder_ship",
+	"fugitive": "fast_rowboat",
+}
+
+static func enemy_role(enemy_key: String) -> String:
+	var resolved := resolve_enemy_class(enemy_key)
+	for role in ENEMY_ROLE_ORDER:
+		if str(ENEMY_ROLES.get(role, "")) == resolved:
+			return str(role)
+	match resolved:
+		"fast_rowboat":
+			return "chaser"
+		"archer_boat", "heavy_catapult":
+			return "sniper"
+		"commander_ship":
+			return "protector"
+		"fire_ship":
+			return "ambusher"
+		"boarder_ship", "heavy_pirate":
+			return "rammer"
+		_:
+			return "fugitive"
+
 ## اعداد سیستم کشتی آتش‌زا و آتش‌سوزی (فایل داده).
 const FIRE_SHIP_SPEC := {
 	"spread_radius": 70.0,
@@ -425,6 +455,29 @@ const MISSIONS := {
 		"failure_rule": "player_sunk_or_abandon_or_flee",
 		"environment": "clear",
 		"description_fa": "حملهٔ هماهنگ از چند جهت.",
+	},
+	"msn_strait": {
+		"name_fa": "تنگه",
+		"level": 2,
+		"weather": "clear",
+		"wind_dir_deg": 0.0,
+		"distance": 420.0,
+		"dest_fa": "تنگه",
+		"planned_minutes": 45.0,
+		"enemies": ["fast_rowboat"],
+		"waves": [["fast_rowboat"]],
+		"traders": [],
+		"loot": {"coin": 100},
+		"xp": 50,
+		"goal_fa": "از تنگه عبور کن.",
+		"win_fa": "پیروزی.",
+		"lose_fa": "باخت.",
+		"objective_type": "reach_point",
+		"objective_fa": "به نقطه برس.",
+		"reward_id": "rwd_calm_coast",
+		"failure_rule": "player_sunk",
+		"environment": "strait",
+		"description_fa": "تنگه.",
 	},
 	"msn_multi_wave": {
 		"name_fa": "مأموریت چندموجی",

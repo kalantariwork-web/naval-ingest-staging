@@ -23,6 +23,11 @@ const STATE_BURNING := "burning"
 const STATE_DISABLED := "disabled"
 const STATE_SURRENDER := "surrender"
 
+static func role(sim: ShipSim) -> String:
+	if sim == null:
+		return ""
+	return GameData.enemy_role(str(sim.ship_class if sim.ship_class != "" else sim.def_key))
+
 static func _enemy_type(sim: ShipSim) -> String:
 	if sim == null:
 		return ""

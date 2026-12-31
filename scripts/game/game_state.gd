@@ -88,7 +88,9 @@ func crew_capacity(ship_id: String) -> int:
 		return 0
 	var cls: String = GameData.resolve_ship_class(str(ships[ship_id]["class"]))
 	var def: Dictionary = GameData.SHIPS.get(cls, {})
-	return int(def.get("crew_capacity", def.get("crew", 0)))
+	var cap := int(def.get("crew_capacity", def.get("crew", 0)))
+	var mult := float(GameData.building_effect("barracks", harbor.building_level("barracks")).get("crew_capacity_mult", 1.0))
+	return int(round(float(cap) * mult))
 
 
 func hire_crew(ship_id: String, crew_type: String, count: int = 1) -> Dictionary:
@@ -196,7 +198,7 @@ func ship_equipment_slots(ship_id: String) -> int:
 		return 0
 	var cls: String = GameData.resolve_ship_class(str(ships[ship_id]["class"]))
 	var def: Dictionary = GameData.SHIPS.get(cls, {})
-	return int(def.get("equipment_slots", int(def.get("weapon_slots", 1)) + 2))
+	return int(def.get("equipment_slots", int(def.get("weapon_slots", 1)) + 2)) + int(GameData.building_effect("armory", harbor.building_level("armory")).get("equipment_slots_bonus", 0))
 
 ## بارگیری غذا و آب از انبار بندر به کشتی.
 func load_supplies(ship_id: String, mission_key: String, food_amount: int = -1, water_amount: int = -1) -> Dictionary:
@@ -523,7 +525,7 @@ func install_equipment(ship_id: String, item_key: String, slot: int = -1) -> Dic
 		eq = {}
 		ships[ship_id]["equipment"] = eq
 	# بررسی جایگاه
-	var slots: int = ship_equipment_slots(ship_id)
+	var slots: int = ship_equipment_slots(ship_id) + int(GameData.building_effect("armory", harbor.building_level("armory")).get("equipment_slots_bonus", 0))
 	if eq.size() >= slots and not eq.has(key):
 		return {"ok": false, "reason": "جایگاه خالی نیست"}
 	# بررسی وزن

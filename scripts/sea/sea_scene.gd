@@ -13,6 +13,7 @@ var _boarding_hook: Node3D = null
 var _boarding_rope: MeshInstance3D = null
 var _camera: Camera3D = null
 var _env: WorldEnvironment = null
+var _between_overlay: Control = null
 var _sun: DirectionalLight3D = null
 var _water_mat: ShaderMaterial = null
 var _current_weather := ""
@@ -450,6 +451,52 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 	env.fog_light_color = fog_color
 	env.ambient_light_energy = ambient
 	WaterPlane.apply_weather(_water_mat, key, session.weather.wind_strength)
+func _update_between_waves_overlay() -> void:
+	if session == null:
+		return
+	if session.phase != "between_waves":
+		if _between_overlay != null:
+			_between_overlay.queue_free()
+			_between_overlay = null
+		return
+	if _between_overlay != null:
+		return
+	_between_overlay = Control.new()
+	_between_overlay.name = "BetweenWavesOverlay"
+	add_child(_between_overlay)
+	_between_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	_between_overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	panel.add_child(v)
+	v.add_child(Label.new())
+	var title := v.get_child(0) as Label
+	title.text = "فرصت بین موج‌ها: تعمیر و بارگیری"
+	var repair_btn := Button.new()
+	repair_btn.text = "تعمیر بدنه +20"
+	repair_btn.pressed.connect(func() -> void:
+		if session != null:
+			session.repair_between_waves("hull", 20.0)
+	)
+	v.add_child(repair_btn)
+	var reload_btn := Button.new()
+	reload_btn.text = "بارگذاری سلاح‌ها"
+	reload_btn.pressed.connect(func() -> void:
+		if session != null:
+			session.reload_weapons()
+	)
+	v.add_child(reload_btn)
+	var skip_btn := Button.new()
+	skip_btn.text = "شروع موج بعدی"
+	skip_btn.pressed.connect(func() -> void:
+		if session != null:
+			session.wave_break_left = 0.0
+	)
+	v.add_child(skip_btn)
+
 func _process(delta: float) -> void:
 	if session == null:
 		return
@@ -457,6 +504,7 @@ func _process(delta: float) -> void:
 	if not session.finished:
 		session.update(delta)
 	_apply_weather_visuals(session.weather.weather_key)
+	_update_between_waves_overlay()
 	_cam_reset_timer = maxf(0.0, _cam_reset_timer - delta)
 	_cinematic_ram_timer = maxf(0.0, _cinematic_ram_timer - delta)
 	# Auto Quality بر اساس FPS (با تأخیر داخل update_auto)

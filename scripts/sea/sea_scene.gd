@@ -94,6 +94,9 @@ func _build_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_density = 0.0004
+	env.fog_depth_begin = 40.0
+	env.fog_depth_end = 400.0
+	env.fog_light_color = Color(0.72, 0.82, 0.92)
 	_env = WorldEnvironment.new()
 	_env.name = "WorldEnvironment"
 	_env.environment = env
@@ -102,6 +105,9 @@ func _build_environment() -> void:
 	_sun.name = "Sun"
 	_sun.rotation_degrees = Vector3(-48.0, -40.0, 0.0)
 	_sun.shadow_enabled = true
+	_sun.shadow_bias = 0.02
+	_sun.shadow_normal_bias = 0.8
+	_sun.light_angular_distance = 0.5
 	add_child(_sun)
 	var fill := DirectionalLight3D.new()
 	fill.name = "FillLight"

@@ -10,6 +10,7 @@ var _camera: Camera3D = null
 var _water_mat: ShaderMaterial = null
 var _env: Environment = null
 var _quality: QualityManager = null
+var _workers: Array = []
 var _sun: DirectionalLight3D = null
 var _audio = null
 
@@ -18,6 +19,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_water()
 	_build_harbor()
+	_build_details()
 	_build_camera()
 	_audio = load("res://scripts/audio/audio_manager.gd").new()
 	add_child(_audio)
@@ -27,6 +29,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	for w in _workers:
+		var base: Vector3 = w["base"]
+		var t: float = float(w["t"]) + delta * 0.4
+		w["t"] = t
+		var node: Node3D = w["node"]
+		if is_instance_valid(node):
+			node.position = base + Vector3(sin(t) * 2.0, 0.0, cos(t * 0.7) * 0.5)
 	if _camera != null:
 		_camera.position = Vector3(sin(_time * 0.06) * 24.0 + 6.0, 23.0, 104.0)
 		_camera.look_at(Vector3(0.0, 3.0, 26.0), Vector3.UP)
@@ -47,6 +56,10 @@ func _build_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_depth_begin = 20.0
+	env.fog_depth_end = 220.0
+	env.fog_light_color = Color(0.72, 0.82, 0.92)
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	we.environment = env
@@ -58,6 +71,9 @@ func _build_environment() -> void:
 	sun.light_energy = 1.15
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
+	sun.shadow_bias = 0.02
+	sun.shadow_normal_bias = 0.8
+	sun.light_angular_distance = 0.5
 	add_child(sun)
 	_env = env
 	var _q := QualityManager.new()
@@ -128,6 +144,140 @@ func _build_harbor() -> void:
 		add_child(view)
 		view.setup(sim)
 
+
+func _build_details() -> void:
+	# تجهیزات اسکله
+	var m_metal := MaterialLibrary.get_material("metal_rust", Color(0.55, 0.45, 0.35), Vector3(1, 1, 1))
+	var m_wood := MaterialLibrary.get_material("wood_sea_a", Color(0.45, 0.32, 0.20), Vector3(1, 1, 1))
+	var m_wood_dark := MaterialLibrary.get_material("wood_sea_b", Color(0.30, 0.22, 0.14), Vector3(1, 1, 1))
+	var m_rope := MaterialLibrary.get_material("rope_a", Color(0.50, 0.40, 0.25), Vector3(1, 1, 1))
+	var m_fabric := MaterialLibrary.get_material("fabric_a", Color(0.75, 0.70, 0.60), Vector3(1, 1, 1))
+	var m_stone := MaterialLibrary.get_material("limestone_b", Color(0.70, 0.66, 0.60), Vector3(1, 1, 1))
+	var m_palm_trunk := MaterialLibrary.get_material("wood_sea_c", Color(0.32, 0.22, 0.14), Vector3(1, 1, 1))
+	var m_palm_leaf := MaterialLibrary.get_material("fabric_a", Color(0.18, 0.30, 0.16), Vector3(1, 1, 1))
+	# حلقه فلزی برای طناب
+	MeshKit.cylinder(self, 1.2, 1.2, 0.24, Vector3(-78.0, 2.2, 18.0), m_metal, Vector3(PI * 0.5, 0.0, 0.0), 16)
+	MeshKit.cylinder(self, 1.2, 1.2, 0.24, Vector3(62.0, 2.2, 18.0), m_metal, Vector3(PI * 0.5, 0.0, 0.0), 16)
+	# ستون مهار چوبی و سنگی
+	MeshKit.cylinder(self, 0.35, 0.45, 4.0, Vector3(-60.0, 1.0, 30.0), m_wood_dark, Vector3.ZERO, 8)
+	MeshKit.cylinder(self, 0.6, 0.7, 1.0, Vector3(-60.0, -0.5, 30.0), m_stone, Vector3.ZERO, 8)
+	# طناب ضخیم
+	MeshKit.cylinder(self, 0.08, 0.08, 12.0, Vector3(-30.0, 2.6, 24.0), m_rope, Vector3(0.0, 0.0, PI * 0.5), 6)
+	# نردبان چوبی
+	for i in 6:
+		MeshKit.box(self, Vector3(0.12, 0.08, 1.4), Vector3(-45.0, 0.4 + i * 0.7, 16.0), m_wood)
+	MeshKit.cylinder(self, 0.06, 0.06, 4.5, Vector3(-45.6, 2.2, 16.0), m_wood_dark, Vector3.ZERO, 6)
+	MeshKit.cylinder(self, 0.06, 0.06, 4.5, Vector3(-44.4, 2.2, 16.0), m_wood_dark, Vector3.ZERO, 6)
+	# لنگر قدیمی
+	MeshKit.box(self, Vector3(1.6, 0.3, 0.3), Vector3(50.0, 0.6, 20.0), m_metal)
+	MeshKit.box(self, Vector3(0.3, 1.4, 0.3), Vector3(50.0, 1.3, 20.0), m_metal)
+	# الوار ضربه‌گیر
+	MeshKit.cylinder(self, 0.25, 0.25, 6.0, Vector3(10.0, 0.8, 16.0), m_wood_dark, Vector3(0.0, 0.0, PI * 0.5), 8)
+	# قرقره چوبی
+	MeshKit.cylinder(self, 0.5, 0.5, 0.4, Vector3(25.0, 2.0, 24.0), m_wood, Vector3(0.0, 0.0, PI * 0.5), 10)
+	# جرثقیل دستی
+	MeshKit.box(self, Vector3(0.2, 4.0, 0.2), Vector3(70.0, 3.0, 24.0), m_wood_dark)
+	MeshKit.box(self, Vector3(3.0, 0.2, 0.2), Vector3(71.5, 5.0, 24.0), m_wood_dark)
+	MeshKit.cylinder(self, 0.15, 0.15, 0.6, Vector3(73.0, 5.0, 24.0), m_metal, Vector3(0.0, 0.0, PI * 0.5), 6)
+
+	# بارگیری: بشکه، جعبه، گونی، سبد، چرخ‌دستی، تخته
+	var barrel_mesh := CylinderMesh.new()
+	barrel_mesh.top_radius = 0.45
+	barrel_mesh.bottom_radius = 0.45
+	barrel_mesh.height = 0.9
+	barrel_mesh.radial_segments = 10
+	var mm_barrels := MultiMesh.new()
+	mm_barrels.transform_format = MultiMesh.TRANSFORM_3D
+	mm_barrels.mesh = barrel_mesh
+	mm_barrels.instance_count = 8
+	var mmi_barrels := MultiMeshInstance3D.new()
+	mmi_barrels.multimesh = mm_barrels
+	mmi_barrels.material_override = m_wood_dark
+	add_child(mmi_barrels)
+	for i in 8:
+		var x := -50.0 + (i % 4) * 2.2
+		var z := 20.0 + int(i / 4) * 2.2
+		mm_barrels.set_instance_transform(i, Transform3D(Basis(), Vector3(x, 0.45, z)))
+	var crate_mesh := BoxMesh.new()
+	crate_mesh.size = Vector3(0.9, 0.7, 0.9)
+	var mm_crates := MultiMesh.new()
+	mm_crates.transform_format = MultiMesh.TRANSFORM_3D
+	mm_crates.mesh = crate_mesh
+	mm_crates.instance_count = 10
+	var mmi_crates := MultiMeshInstance3D.new()
+	mmi_crates.multimesh = mm_crates
+	mmi_crates.material_override = m_wood
+	add_child(mmi_crates)
+	for i in 10:
+		var x := 30.0 + (i % 5) * 1.6
+		var z := 22.0 + int(i / 5) * 1.6
+		mm_crates.set_instance_transform(i, Transform3D(Basis(), Vector3(x, 0.35, z)))
+	# گونی پارچه‌ای
+	for i in 4:
+		MeshKit.sphere(self, 0.45, Vector3(-10.0 + i * 1.2, 0.45, 26.0), m_fabric, -1.0, 8)
+	# سبد حصیری
+	for i in 3:
+		MeshKit.cylinder(self, 0.35, 0.45, 0.5, Vector3(40.0 + i * 1.2, 0.25, 26.0), m_rope, Vector3.ZERO, 8)
+	# چرخ‌دستی
+	MeshKit.box(self, Vector3(1.6, 0.2, 1.0), Vector3(-20.0, 0.6, 26.0), m_wood_dark)
+	MeshKit.cylinder(self, 0.3, 0.3, 0.15, Vector3(-20.8, 0.3, 26.0), m_metal, Vector3(0.0, 0.0, PI * 0.5), 8)
+	MeshKit.cylinder(self, 0.3, 0.3, 0.15, Vector3(-19.2, 0.3, 26.0), m_metal, Vector3(0.0, 0.0, PI * 0.5), 8)
+	# تخته بارگیری
+	MeshKit.box(self, Vector3(3.0, 0.12, 1.0), Vector3(-15.0, 1.0, 20.0), m_wood)
+
+	# کشتی‌سازی
+	MeshKit.box(self, Vector3(0.1, 0.6, 0.1), Vector3(-75.0, 1.0, 40.0), m_metal) # تبر دسته
+	MeshKit.box(self, Vector3(0.4, 0.5, 0.15), Vector3(-75.0, 1.3, 40.0), m_metal) # تبر تیغه
+	MeshKit.cylinder(self, 0.05, 0.05, 1.0, Vector3(-73.0, 1.0, 40.0), m_wood_dark, Vector3(0.0, 0.0, PI * 0.5), 6) # اره
+	MeshKit.box(self, Vector3(0.5, 0.15, 0.1), Vector3(-72.5, 1.0, 40.0), m_metal)
+	MeshKit.cylinder(self, 0.08, 0.12, 0.5, Vector3(-70.0, 1.0, 40.0), m_wood, Vector3.ZERO, 6) # چکش
+	MeshKit.box(self, Vector3(0.25, 0.1, 0.4), Vector3(-70.0, 1.3, 40.0), m_metal)
+	# قالب چوبی
+	MeshKit.box(self, Vector3(3.0, 0.8, 1.2), Vector3(-65.0, 0.4, 40.0), m_wood)
+	# پارچه بادبان نیمه‌دوخته
+	MeshKit.box(self, Vector3(2.5, 0.05, 1.8), Vector3(-60.0, 0.6, 40.0), m_fabric)
+	# تخته خم‌شده
+	MeshKit.box(self, Vector3(2.0, 0.08, 0.6), Vector3(-55.0, 0.4, 40.0), m_wood)
+	# طناب
+	MeshKit.cylinder(self, 0.06, 0.06, 4.0, Vector3(-50.0, 0.6, 40.0), m_rope, Vector3(0.0, 0.0, PI * 0.5), 6)
+
+	# گیاه و محیط: نخل
+	for i in 3:
+		var px := -85.0 + i * 40.0
+		MeshKit.cylinder(self, 0.25, 0.35, 6.0, Vector3(px, 3.0, 55.0), m_palm_trunk, Vector3.ZERO, 8)
+		for j in 5:
+			MeshKit.box(self, Vector3(1.6, 0.1, 0.5), Vector3(px + cos(j * 1.2) * 1.2, 6.2, 55.0 + sin(j * 1.2) * 1.2), m_palm_leaf, Vector3(0.0, j * 1.2, 0.3))
+	# بوته ساحلی
+	for i in 5:
+		MeshKit.sphere(self, 0.5, Vector3(-90.0 + i * 45.0, 0.5, 60.0), m_palm_leaf, -1.0, 6)
+
+	# آدم‌ها: دو کارگر که صندوق می‌برند
+	for i in 2:
+		var base := Vector3(-25.0 + i * 12.0, 0.0, 24.0)
+		var body := MeshKit.box(self, Vector3(0.7, 1.2, 0.4), base + Vector3(0.0, 1.3, 0.0), MeshKit.material(Color(0.55, 0.40, 0.25), 0.9))
+		MeshKit.sphere(self, 0.3, base + Vector3(0.0, 2.1, 0.0), MeshKit.material(Color(0.72, 0.52, 0.38), 0.85), -1.0, 8)
+		# صندوق در دست
+		MeshKit.box(self, Vector3(0.8, 0.5, 0.6), base + Vector3(0.0, 1.0, 0.6), m_wood)
+		_workers.append({"base": base, "t": float(i) * 0.7, "node": body})
+	# نگهبان روی برج
+	MeshKit.cylinder(self, 0.25, 0.35, 1.2, Vector3(-82.0, 26.0, 22.0), MeshKit.material(Color(0.30, 0.30, 0.35), 0.9), Vector3.ZERO, 8)
+	MeshKit.sphere(self, 0.25, Vector3(-82.0, 27.0, 22.0), MeshKit.material(Color(0.72, 0.52, 0.38), 0.85), -1.0, 8)
+
+	# MultiMesh برای سنگ‌های پراکنده
+	var stone_mesh := BoxMesh.new()
+	stone_mesh.size = Vector3(0.6, 0.4, 0.6)
+	var mm_stones := MultiMesh.new()
+	mm_stones.transform_format = MultiMesh.TRANSFORM_3D
+	mm_stones.instance_count = 12
+	mm_stones.mesh = stone_mesh
+	var mmi_stones := MultiMeshInstance3D.new()
+	mmi_stones.multimesh = mm_stones
+	mmi_stones.material_override = m_stone
+	add_child(mmi_stones)
+	for i in 12:
+		var x := -90.0 + (i % 6) * 30.0
+		var z := 10.0 + int(i / 6) * 50.0
+		mm_stones.set_instance_transform(i, Transform3D(Basis(), Vector3(x, 0.2, z)))
 
 func _build_camera() -> void:
 	_camera = Camera3D.new()

@@ -62,26 +62,38 @@ static func prism(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, ro
 
 
 ## متریال PBR با تکسچرهای رایگان (Poly Haven و غیره). مسیرها res://... ؛ در صورت خالی بودن، آن نقشه حذف می‌شود.
+
+static func _load_texture(path: String) -> Texture2D:
+	if path == "":
+		return null
+	var t = load(path)
+	if t is Texture2D:
+		return t
+	var img := Image.new()
+	if img.load(path) == OK:
+		return ImageTexture.create_from_image(img)
+	return null
+
 static func pbr_material(albedo_path: String = "", normal_path: String = "", roughness_path: String = "", metallic_path: String = "", ao_path: String = "", albedo_tint: Color = Color.WHITE, roughness_scale: float = 1.0, metallic_scale: float = 0.0, uv_scale: Vector3 = Vector3.ONE) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = albedo_tint
 	if albedo_path != "":
-		m.albedo_texture = load(albedo_path)
+		m.albedo_texture = _load_texture(albedo_path)
 	if normal_path != "":
 		m.normal_enabled = true
-		m.normal_texture = load(normal_path)
+		m.normal_texture = _load_texture(normal_path)
 		m.normal_scale = 1.0
 	if roughness_path != "":
-		m.roughness_texture = load(roughness_path)
+		m.roughness_texture = _load_texture(roughness_path)
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	m.roughness = roughness_scale
 	if metallic_path != "":
-		m.metallic_texture = load(metallic_path)
+		m.metallic_texture = _load_texture(metallic_path)
 		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	m.metallic = metallic_scale
 	if ao_path != "":
 		m.ao_enabled = true
-		m.ao_texture = load(ao_path)
+		m.ao_texture = _load_texture(ao_path)
 		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		m.ao_light_affect = 0.5
 	m.uv1_scale = uv_scale

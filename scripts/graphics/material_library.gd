@@ -32,79 +32,57 @@ static func material_names() -> PackedStringArray:
 static func has_material(name: String) -> bool:
 	return _definitions.has(name)
 
-static func _fallback_paths(base: String) -> Dictionary:
-	match base:
-		"wood":
-			return {
-				"color": "res://assets/textures/pbr/wood_diff.jpg",
-				"normal": "res://assets/textures/pbr/wood_nor.jpg",
-				"roughness": "res://assets/textures/pbr/wood_rough.jpg",
-				"ao": "res://assets/textures/pbr/wood_ao.jpg",
-				"metallic": "",
-			}
-		"metal":
-			return {
-				"color": "res://assets/textures/pbr/metal_diff.jpg",
-				"normal": "res://assets/textures/pbr/metal_nor.jpg",
-				"roughness": "res://assets/textures/pbr/metal_rough.jpg",
-				"ao": "res://assets/textures/pbr/metal_ao.jpg",
-				"metallic": "res://assets/textures/pbr/metal_metal.jpg",
-			}
-		"fabric":
-			return {
-				"color": "res://assets/textures/pbr/fabric_diff.jpg",
-				"normal": "res://assets/textures/pbr/fabric_nor.jpg",
-				"roughness": "res://assets/textures/pbr/fabric_rough.jpg",
-				"ao": "res://assets/textures/pbr/fabric_ao.jpg",
-				"metallic": "",
-			}
-		_:
-			return {
-				"color": "res://assets/textures/pbr/stone_diff.jpg",
-				"normal": "res://assets/textures/pbr/stone_nor.jpg",
-				"roughness": "res://assets/textures/pbr/stone_rough.jpg",
-				"ao": "res://assets/textures/pbr/stone_ao.jpg",
-				"metallic": "",
-			}
-
-static func _candidate_suffixes(kind: String) -> Array[String]:
+static func _kind_matches(file: String, kind: String, name: String) -> bool:
+	var f := file.to_lower()
+	var stem := file.get_basename().to_lower()
+	if kind == "color" and stem == name.to_lower():
+		return true
 	match kind:
 		"color":
-			return ["_color", "_albedo", "_diff", "_diffuse", ""]
+			return f.contains("color") or f.contains("albedo") or f.contains("diff") or f.contains("base")
 		"normal":
-			return ["_nor", "_normal", "_nrm", "_normal_gl"]
+			return f.contains("nor") or f.contains("normal")
 		"roughness":
-			return ["_rough", "_roughness"]
+			return f.contains("rough")
 		"ao":
-			return ["_ao", "_ambientocclusion", "_occlusion"]
+			return f.contains("ao") or f.contains("occlusion")
 		"metallic":
-			return ["_metal", "_metallic", "_metalness"]
+			return f.contains("metal")
 		_:
-			return [""]
+			return false
 
-static func _find_texture(name: String, kind: String) -> String:
-	var exts := ["jpg", "png", "webp"]
-	for suffix in _candidate_suffixes(kind):
-		for ext in exts:
-			var path := "%s/%s%s.%s" % [HARBOR_DIR, name, suffix, ext]
-			if ResourceLoader.exists(path):
-				return path
-	# fallback to pbr textures
-	var fb := _fallback_paths(String(_definitions.get(name, {"base": "stone"})["base"]))
-	var fb_path: String = String(fb.get(kind, ""))
-	if fb_path != "" and ResourceLoader.exists(fb_path):
-		return fb_path
-	return ""
+static func _find_texture(name: String, kind: String, required: bool = true) -> String:
+	var dir := DirAccess.open(HARBOR_DIR)
+	if dir == null:
+		if required:
+			push_error("MaterialLibrary: cannot open directory %s" % HARBOR_DIR)
+		return ""
+	dir.list_dir_begin()
+	var best := ""
+	var file := dir.get_next()
+	while file != "":
+		if not dir.current_is_dir():
+			if file.get_basename().to_lower().begins_with(name.to_lower()) and _kind_matches(file, kind, name):
+				if best == "" or file < best:
+					best = file
+		file = dir.get_next()
+	dir.list_dir_end()
+	if best == "":
+		if required:
+			push_error("MaterialLibrary: missing %s texture for %s in %s" % [kind, name, HARBOR_DIR])
+		return ""
+	return HARBOR_DIR + "/" + best
 
 static func get_material(name: String, albedo_tint: Color = Color.WHITE, uv_scale: Vector3 = Vector3.ONE, quality_level: int = -1) -> StandardMaterial3D:
 	var def: Dictionary = _definitions.get(name, {"base": "stone", "tint": Color.WHITE, "metallic": 0.0, "roughness": 0.9})
 	var tint: Color = albedo_tint if albedo_tint != Color.WHITE else Color(def["tint"])
+	var need_metal := float(def.get("metallic", 0.0)) > 0.0
 	var m := MeshKit.pbr_material(
-		_find_texture(name, "color"),
-		_find_texture(name, "normal"),
-		_find_texture(name, "roughness"),
-		_find_texture(name, "metallic"),
-		_find_texture(name, "ao"),
+		_find_texture(name, "color", true),
+		_find_texture(name, "normal", true),
+		_find_texture(name, "roughness", true),
+		_find_texture(name, "metallic", need_metal),
+		_find_texture(name, "ao", false),
 		tint,
 		float(def.get("roughness", 0.9)),
 		float(def.get("metallic", 0.0)),

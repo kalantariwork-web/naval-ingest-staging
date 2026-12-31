@@ -299,6 +299,39 @@ const WEATHERS := {
 }
 const WEATHER_ORDER := ["clear", "cloudy", "fog", "storm"]
 
+const ENVIRONMENTS := {
+	"clear": {"name_fa": "آفتابی", "vision_mult": 1.00, "accuracy_mult": 1.00, "wave_height_mult": 1.00, "passage_width_mult": 1.00},
+	"cloudy": {"name_fa": "ابری", "vision_mult": 0.90, "accuracy_mult": 0.85, "wave_height_mult": 1.05, "passage_width_mult": 1.00},
+	"fog": {"name_fa": "مه", "vision_mult": 0.45, "accuracy_mult": 0.70, "wave_height_mult": 1.00, "passage_width_mult": 1.00},
+	"storm": {"name_fa": "طوفان", "vision_mult": 0.60, "accuracy_mult": 0.65, "wave_height_mult": 1.50, "passage_width_mult": 1.00},
+	"night": {"name_fa": "شب", "vision_mult": 0.40, "accuracy_mult": 0.90, "wave_height_mult": 1.00, "passage_width_mult": 1.00},
+	"strait": {"name_fa": "تنگه", "vision_mult": 0.85, "accuracy_mult": 0.95, "wave_height_mult": 1.10, "passage_width_mult": 0.55},
+}
+
+static func environment_def(key: String) -> Dictionary:
+	return ENVIRONMENTS.get(key, ENVIRONMENTS["clear"])
+
+static func environment_effect(key: String) -> Dictionary:
+	return environment_def(key)
+
+static func environment_vision_mult(key: String) -> float:
+	return float(environment_def(key).get("vision_mult", 1.0))
+
+static func vision_mult(key: String) -> float:
+	return environment_vision_mult(key)
+
+static func environment_accuracy_mult(key: String) -> float:
+	return float(environment_def(key).get("accuracy_mult", 1.0))
+
+static func environment_wave_height_mult(key: String) -> float:
+	return float(environment_def(key).get("wave_height_mult", 1.0))
+
+static func environment_passage_width_mult(key: String) -> float:
+	return float(environment_def(key).get("passage_width_mult", 1.0))
+
+static func strait_width_mult(key: String) -> float:
+	return environment_passage_width_mult(key)
+
 # مأموریت‌های نمونه اولیه روی یک مسیر دریایی. distance = طول یک‌طرفه مسیر (متر).
 const MISSIONS := {
 	"msn_calm_coast": {
@@ -316,6 +349,12 @@ const MISSIONS := {
 		"goal_fa": "قایق پارویی سریع دشمن را غرق کن و به بندر برگرد.",
 		"win_fa": "پیروزی: قایق پارویی سریع را غرق کنی و سالم به بندر برگردی.",
 		"lose_fa": "باخت: کشتی‌ات غرق شود یا بدون غرق کردن دشمن به بندر برگردی.",
+		"waves": [["fast_rowboat"]],
+		"objective_type": "sink_all",
+		"objective_fa": "قایق پارویی سریع دشمن را غرق کن.",
+		"reward_id": "rwd_calm_coast",
+		"failure_rule": "player_sunk_or_abandon_or_flee",
+		"environment": "clear",
 		"description_fa": "گشت کوتاه در ساحل؛ یک قایق پارویی سریع.",
 	},
 	"msn_trade_route": {
@@ -333,6 +372,12 @@ const MISSIONS := {
 		"goal_fa": "قایق کماندار و قایق پارویی دشمن را غرق کن و به بندر برگرد.",
 		"win_fa": "پیروزی: هر دو دشمن را غرق کنی و سالم به بندر برگردی.",
 		"lose_fa": "باخت: کشتی‌ات غرق شود یا بدون غرق کردن هر دو دشمن به بندر برگردی.",
+		"waves": [["archer_boat", "fast_rowboat"]],
+		"objective_type": "escort",
+		"objective_fa": "قایق تجاری را اسکورت کن و دشمنان را غرق کن.",
+		"reward_id": "rwd_trade_route",
+		"failure_rule": "player_sunk_or_abandon_or_trader_sunk",
+		"environment": "cloudy",
 		"description_fa": "اسکورت مسیر تجاری؛ یک قایق کماندار و یک قایق پارویی.",
 	},
 	"msn_pirate_ambush": {
@@ -350,6 +395,12 @@ const MISSIONS := {
 		"goal_fa": "کشتی سنگین دزدان و دو قایق همراه را غرق کن و به بندر برگرد.",
 		"win_fa": "پیروزی: هر سه دشمن را غرق کنی و سالم به بندر برگردی.",
 		"lose_fa": "باخت: کشتی‌ات غرق شود یا بدون غرق کردن هر سه دشمن به بندر برگردی.",
+		"waves": [["heavy_pirate", "archer_boat", "fast_rowboat"]],
+		"objective_type": "break_blockade",
+		"objective_fa": "محاصره را بشکن و همه دشمنان را غرق کن.",
+		"reward_id": "rwd_pirate_ambush",
+		"failure_rule": "player_sunk_or_abandon_or_flee",
+		"environment": "storm",
 		"description_fa": "کمین در آب‌های طوفانی؛ کشتی سنگین دزدان با دو قایق همراه.",
 	},
 	"msn_group_assault": {
@@ -367,10 +418,106 @@ const MISSIONS := {
 		"goal_fa": "فرمانده و همراهان را غرق کن.",
 		"win_fa": "پیروزی: همه دشمنان غرق شوند.",
 		"lose_fa": "باخت: کشتی غرق شود.",
+		"waves": [["commander_ship", "heavy_pirate", "fast_rowboat"]],
+		"objective_type": "sink_all",
+		"objective_fa": "فرمانده و همراهان را غرق کن.",
+		"reward_id": "rwd_group_assault",
+		"failure_rule": "player_sunk_or_abandon_or_flee",
+		"environment": "clear",
 		"description_fa": "حملهٔ هماهنگ از چند جهت.",
+	},
+	"msn_multi_wave": {
+		"name_fa": "مأموریت چندموجی",
+		"level": 2,
+		"weather": "clear",
+		"wind_dir_deg": 0.0,
+		"distance": 420.0,
+		"dest_fa": "منطقهٔ نبرد چندموجی",
+		"planned_minutes": 45.0,
+		"enemies": ["fast_rowboat"],
+		"waves": [["fast_rowboat"], ["archer_boat", "fast_rowboat"]],
+		"traders": [],
+		"loot": {"coin": 500, "wood": 40},
+		"xp": 120,
+		"goal_fa": "همه موج‌های دشمن را غرق کن.",
+		"win_fa": "پیروزی: همه موج‌ها غرق شوند.",
+		"lose_fa": "باخت: کشتی غرق شود.",
+		"objective_type": "sink_all",
+		"objective_fa": "همه موج‌های دشمن را غرق کن.",
+		"reward_id": "rwd_multi_wave",
+		"failure_rule": "player_sunk_or_abandon_or_flee",
+		"environment": "clear",
+		"description_fa": "دو موج دشمن با فاصله تعمیر.",
+	},
+	"msn_waves": {
+		"name_fa": "مأموریت چندموجی",
+		"level": 2,
+		"weather": "clear",
+		"wind_dir_deg": 0.0,
+		"distance": 420.0,
+		"dest_fa": "منطقهٔ نبرد چندموجی",
+		"planned_minutes": 45.0,
+		"enemies": ["fast_rowboat"],
+		"waves": [["fast_rowboat"], ["archer_boat", "fast_rowboat"]],
+		"traders": [],
+		"loot": {"coin": 500, "wood": 40},
+		"xp": 120,
+		"goal_fa": "همه موج‌های دشمن را غرق کن.",
+		"win_fa": "پیروزی: همه موج‌ها غرق شوند.",
+		"lose_fa": "باخت: کشتی غرق شود.",
+		"objective_type": "sink_all",
+		"objective_fa": "همه موج‌های دشمن را غرق کن.",
+		"reward_id": "rwd_multi_wave",
+		"failure_rule": "player_sunk_or_abandon_or_flee",
+		"environment": "clear",
+		"description_fa": "دو موج دشمن با فاصله تعمیر.",
 	},
 }
 const MISSION_ORDER := ["msn_calm_coast", "msn_trade_route", "msn_pirate_ambush", "msn_group_assault"]
+
+const REWARDS := {
+	"rwd_calm_coast": {"id": "rwd_calm_coast", "loot": {"coin": 160, "wood": 30, "food": 20}, "xp": 40},
+	"rwd_trade_route": {"id": "rwd_trade_route", "loot": {"coin": 340, "cloth": 30, "crystal": 4, "wood": 40}, "xp": 80},
+	"rwd_pirate_ambush": {"id": "rwd_pirate_ambush", "loot": {"coin": 780, "sulfur": 25, "crystal": 10, "cloth": 40}, "xp": 160},
+	"rwd_group_assault": {"id": "rwd_group_assault", "loot": {"coin": 900, "crystal": 12, "sulfur": 20}, "xp": 220},
+	"rwd_multi_wave": {"id": "rwd_multi_wave", "loot": {"coin": 500, "wood": 40}, "xp": 120},
+}
+
+const CAPTAIN_LEVELS := [
+	{"level": 1, "xp_required": 0, "power_mult": 1.00, "unlocks": ["basic_missions"]},
+	{"level": 2, "xp_required": 100, "power_mult": 1.05, "unlocks": ["medium_missions", "better_equipment"]},
+	{"level": 3, "xp_required": 260, "power_mult": 1.10, "unlocks": ["hard_missions", "extra_capacity"]},
+	{"level": 4, "xp_required": 500, "power_mult": 1.15, "unlocks": ["new_ship"]},
+	{"level": 5, "xp_required": 840, "power_mult": 1.20, "unlocks": ["elite_missions"]},
+]
+
+static func captain_level_for_xp(xp: int) -> int:
+	var out := 1
+	for row in CAPTAIN_LEVELS:
+		if xp >= int(row["xp_required"]):
+			out = int(row["level"])
+		else:
+			break
+	return out
+
+static func captain_xp_to_next(xp: int) -> int:
+	var lvl := captain_level_for_xp(xp)
+	for row in CAPTAIN_LEVELS:
+		if int(row["level"]) == lvl + 1:
+			return max(0, int(row["xp_required"]) - xp)
+	return 0
+
+static func captain_power_mult(level: int) -> float:
+	for row in CAPTAIN_LEVELS:
+		if int(row["level"]) == level:
+			return float(row["power_mult"])
+	return 1.0
+
+static func captain_unlocks(level: int) -> Array:
+	for row in CAPTAIN_LEVELS:
+		if int(row["level"]) == level:
+			return (row["unlocks"] as Array).duplicate()
+	return []
 
 
 static func ship_def(ship_class: String) -> Dictionary:
@@ -414,6 +561,34 @@ static func enemy_def(enemy_key: String) -> Dictionary:
 
 static func mission_def(mission_key: String) -> Dictionary:
 	return MISSIONS.get(mission_key, {})
+
+static func mission_waves(mission_key: String) -> Array:
+	var m: Dictionary = MISSIONS.get(mission_key, {})
+	if m.has("waves") and m["waves"] is Array:
+		return (m["waves"] as Array).duplicate(true)
+	return [m.get("enemies", []).duplicate()]
+
+static func mission_objective_type(mission_key: String) -> String:
+	return str(MISSIONS.get(mission_key, {}).get("objective_type", "sink_all"))
+
+static func mission_objective_text(mission_key: String) -> String:
+	return str(MISSIONS.get(mission_key, {}).get("objective_fa", MISSIONS.get(mission_key, {}).get("goal_fa", "")))
+
+static func mission_reward_id(mission_key: String) -> String:
+	return str(MISSIONS.get(mission_key, {}).get("reward_id", ""))
+
+static func mission_failure_rule(mission_key: String) -> String:
+	return str(MISSIONS.get(mission_key, {}).get("failure_rule", "player_sunk"))
+
+static func mission_environment(mission_key: String) -> String:
+	return str(MISSIONS.get(mission_key, {}).get("environment", MISSIONS.get(mission_key, {}).get("weather", "clear")))
+
+static func mission_reward_def(mission_key: String) -> Dictionary:
+	var rid := mission_reward_id(mission_key)
+	if rid != "" and REWARDS.has(rid):
+		return REWARDS[rid]
+	var m: Dictionary = MISSIONS.get(mission_key, {})
+	return {"id": rid, "loot": m.get("loot", {}).duplicate(), "xp": int(m.get("xp", 0))}
 
 static func weather_name(weather_key: String) -> String:
 	return str(WEATHERS.get(weather_key, {}).get("name_fa", weather_key))

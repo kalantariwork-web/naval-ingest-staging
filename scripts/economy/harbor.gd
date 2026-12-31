@@ -14,6 +14,10 @@ var id := ""
 var name_fa := "بندر سیراف"
 var level := 1
 var stock: Dictionary = {}
+var overflow: Dictionary = {}
+var overflow_lost: Dictionary = {}
+var last_overflow: Dictionary = {}
+var lost: Dictionary = {}
 
 
 func _init(p_id := "", p_name := "بندر سیراف", p_level := 1) -> void:
@@ -44,8 +48,24 @@ func add(resource: String, amount: int) -> int:
 		return 0
 	var room: int = warehouse_capacity(resource) - int(stock[resource])
 	var stored: int = clampi(amount, 0, max(0, room))
+	var lost_amount: int = max(0, amount - stored)
 	stock[resource] = int(stock[resource]) + stored
+	var report := {resource: lost_amount}
+	overflow = report.duplicate()
+	overflow_lost = report.duplicate()
+	last_overflow = report.duplicate()
+	lost = report.duplicate()
 	return stored
+
+
+func add_resource(resource: String, amount: int) -> Dictionary:
+	var stored := add(resource, amount)
+	var lost_amount: int = max(0, amount - stored)
+	return {"stored": stored, "lost": lost_amount, "overflow": lost_amount, "capacity": warehouse_capacity(resource)}
+
+
+func receive(resource: String, amount: int) -> int:
+	return add(resource, amount)
 
 
 func can_afford(costs: Dictionary) -> bool:

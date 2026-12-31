@@ -27,7 +27,7 @@ static func new_game() -> GameState:
 	gs.harbor = Harbor.new("", "بندر سیراف", 1)
 	for r in INITIAL_STOCK:
 		gs.harbor.stock[r] = int(INITIAL_STOCK[r])
-	gs.player = {"id": Ids.new_id("player"), "name_fa": "ناخدا", "harbor_id": gs.harbor.id, "xp": 0, "missions_completed": 0, "reputation": 100}
+	gs.player = {"id": Ids.new_id("player"), "name_fa": "ناخدا", "harbor_id": gs.harbor.id, "xp": 0, "missions_completed": 0, "reputation": 100, "captain_level": 1, "level": 1}
 	for cls in GameData.SHIP_ORDER:
 		var def: Dictionary = GameData.SHIPS[cls]
 		var comps := {"hull": float(def["hull_hp"])}
@@ -326,10 +326,18 @@ func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionar
 	# ۵) تجربه و تراکنش غنیمت
 	var won: bool = outcome == "victory"
 	var xp_gain: int = int(mission["xp"]) if won else 0
+	var old_level: int = GameData.captain_level_for_xp(int(player.get("xp", 0)))
 	if won:
 		player["xp"] = int(player.get("xp", 0)) + xp_gain
 		player["missions_completed"] = int(player.get("missions_completed", 0)) + 1
+	var new_level: int = GameData.captain_level_for_xp(int(player.get("xp", 0)))
+	player["captain_level"] = new_level
+	player["level"] = new_level
 	report["xp_gained"] = xp_gain
+	report["captain_level"] = new_level
+	report["level"] = new_level
+	report["level_up"] = won and new_level > old_level
+	report["captain_level_up"] = report["level_up"]
 	report["coin_gained"] = int((report["loot_stored"] as Dictionary).get("coin", 0))
 	# برآورد هزینه تعمیر کشتی در بندر پس از این سفر
 	var missing_total := 0.0
@@ -575,6 +583,38 @@ func reputation() -> int:
 func adjust_reputation(delta: int) -> void:
 	player["reputation"] = int(player.get("reputation", 100)) + delta
 
+func captain_xp() -> int:
+	return int(player.get("xp", 0))
+
+func captain_level() -> int:
+	var lvl := int(player.get("captain_level", player.get("level", 0)))
+	if lvl <= 0:
+		lvl = GameData.captain_level_for_xp(captain_xp())
+	return lvl
+
+func level() -> int:
+	return captain_level()
+
+func xp_to_next_level() -> int:
+	return GameData.captain_xp_to_next(captain_xp())
+
+func captain_power_mult() -> float:
+	return GameData.captain_power_mult(captain_level())
+
+func captain_unlocks() -> Array:
+	return GameData.captain_unlocks(captain_level())
+
+func add_xp(amount: int) -> Dictionary:
+	var old_level := captain_level()
+	player["xp"] = int(player.get("xp", 0)) + amount
+	var new_level := GameData.captain_level_for_xp(int(player.get("xp", 0)))
+	player["captain_level"] = new_level
+	player["level"] = new_level
+	return {"xp": int(player.get("xp", 0)), "level": new_level, "level_up": new_level > old_level}
+
+func add_captain_xp(amount: int) -> Dictionary:
+	return add_xp(amount)
+
 
 func attack_trader() -> void:
 	adjust_reputation(-15)
@@ -658,13 +698,17 @@ static func from_dict(d: Dictionary) -> GameState:
 	var gs := GameState.new()
 	gs.harbor = Harbor.from_dict(d.get("harbor", {}))
 	var p: Dictionary = d.get("player", {})
+	var _xp_val := int(p.get("xp", 0))
+	var _lvl_val := GameData.captain_level_for_xp(_xp_val)
 	gs.player = {
 		"id": str(p.get("id", Ids.new_id("player"))),
 		"name_fa": str(p.get("name_fa", "ناخدا")),
 		"harbor_id": str(p.get("harbor_id", gs.harbor.id)),
-		"xp": int(p.get("xp", 0)),
+		"xp": _xp_val,
 		"missions_completed": int(p.get("missions_completed", 0)),
 		"reputation": int(p.get("reputation", 100)),
+		"captain_level": int(p.get("captain_level", p.get("level", _lvl_val))),
+		"level": int(p.get("level", p.get("captain_level", _lvl_val))),
 	}
 	var ships_in: Dictionary = d.get("ships", {})
 	for sid in ships_in:

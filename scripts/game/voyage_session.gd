@@ -40,6 +40,19 @@ var enemies: Array[ShipSim] = []
 var traders: Array[ShipSim] = []
 var state: GameState = null
 var mission_level: int = 1
+var player_class: String = "merchant"
+var waves: Array = []
+var wave_index: int = 0
+var current_wave: int = 0
+var current_wave_index: int = 0
+var wave_count: int = 1
+var total_waves: int = 1
+var waves_total: int = 1
+var wave_break_left: float = 0.0
+var between_waves: bool = false
+var wave_transition_left: float = 0.0
+var objective_type: String = "sink_all"
+var environment: String = "clear"
 var obstacles: Array = []
 var weather: WeatherModel = null
 var rng: RandomNumberGenerator = null
@@ -87,6 +100,7 @@ func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_valu
 	else:
 		rng.randomize()
 	var ship: Dictionary = state.ships[ship_id]
+	player_class = str(ship.get("class", "merchant"))
 	player = ShipSim.create_player(str(ship["class"]), ship["components"], ship_id, float(ship.get("upgrade", 1.0)), ship.get("crew", {}))
 	player.team = 0
 	player.pos = route_origin
@@ -121,14 +135,18 @@ func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_valu
 	turnaround = Vector2(float(mission["distance"]), 0.0)
 	obstacles = WorldLayout.obstacles(turnaround)
 	weather = WeatherModel.new(str(mission["weather"]), deg_to_rad(float(mission["wind_dir_deg"])), rng)
-	enemies.clear()
-	var i := 0
-	for ekey in mission["enemies"]:
-		var e := ShipSim.create_enemy(str(ekey), "", mission_level, str(ship["class"]))
-		e.pos = turnaround + ENEMY_SPAWN_OFFSETS[i % ENEMY_SPAWN_OFFSETS.size()]
-		e.heading = PI
-		enemies.append(e)
-		i += 1
+	waves = GameData.mission_waves(mission_key)
+	if waves.is_empty():
+		waves = [mission.get("enemies", []).duplicate()]
+	wave_count = waves.size()
+	total_waves = wave_count
+	waves_total = wave_count
+	wave_index = 0
+	current_wave = 0
+	current_wave_index = 0
+	objective_type = GameData.mission_objective_type(mission_key)
+	environment = GameData.mission_environment(mission_key)
+	_enemies_spawn_wave(0)
 	traders.clear()
 	for tkey in mission.get("traders", []):
 		var t := ShipSim.create_trader(str(tkey), "", mission_key, mission_level, rng.randi())
@@ -151,6 +169,9 @@ func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_valu
 	enemy_hits = 0
 	collisions_total = 0
 	storm_experienced = weather.weather_key == "storm"
+	wave_break_left = 0.0
+	between_waves = false
+	wave_transition_left = 0.0
 	trader_loot.clear()
 	balloon_level = GameData.BALLOON_DEFAULT_LEVEL
 	balloon_ammo = int(GameData.balloon_def(balloon_level).get("ammo", 2))
@@ -160,6 +181,34 @@ func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_valu
 	_balloon_seq = 0
 	_add_log("سفر آغاز شد: %s" % str(mission["name_fa"]))
 
+
+func _enemies_spawn_wave(idx: int) -> void:
+	wave_index = idx
+	current_wave = idx
+	current_wave_index = idx
+	enemies.clear()
+	var wave_enemies: Array = []
+	if idx >= 0 and idx < waves.size():
+		wave_enemies = waves[idx]
+	elif mission.has("enemies"):
+		wave_enemies = mission["enemies"]
+	var i := 0
+	for ekey in wave_enemies:
+		var e := ShipSim.create_enemy(str(ekey), "", mission_level, player_class)
+		e.pos = turnaround + ENEMY_SPAWN_OFFSETS[i % ENEMY_SPAWN_OFFSETS.size()]
+		e.heading = PI
+		enemies.append(e)
+		i += 1
+
+func spawn_wave(idx: int) -> void:
+	_enemies_spawn_wave(idx)
+
+func advance_wave() -> void:
+	if current_wave + 1 < wave_count:
+		_enemies_spawn_wave(current_wave + 1)
+
+func next_wave() -> void:
+	advance_wave()
 
 func alive_enemies() -> Array:
 	var out := []
@@ -769,6 +818,16 @@ func update(dt_real: float) -> void:
 	_update_balloon_attacks(dt_real)
 	if weather.weather_key == "storm":
 		storm_experienced = true
+	if phase == "between_waves":
+		wave_break_left = maxf(0.0, wave_break_left - game_dt)
+		wave_transition_left = wave_break_left
+		if wave_break_left <= 0.0:
+			between_waves = false
+			advance_wave()
+			phase = "combat"
+			_add_log("موج %d آغاز شد." % (current_wave + 1))
+			if player.target == null or not player.target.alive:
+				select_nearest_target()
 
 	if player.alive:
 		player.update_movement(dt_real, weather.wind_dir, weather.wind_strength, weather.weather_key, _edge_adjusted_turn(player, player_turn_input))
@@ -1095,6 +1154,14 @@ func _check_phase() -> void:
 			if player.target == null or not player.target.alive:
 				select_nearest_target()
 			if alive_enemies().is_empty():
+				if current_wave + 1 < wave_count:
+					if phase != "between_waves":
+						phase = "between_waves"
+						between_waves = true
+						wave_break_left = 8.0
+						wave_transition_left = wave_break_left
+						_add_log("موج %d تمام شد. فرصت تعمیر و بارگیری." % (current_wave + 1))
+					return
 				combat_won = true
 				phase = "returning"
 				player.target = null

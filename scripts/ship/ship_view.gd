@@ -326,7 +326,7 @@ func _apply_state_visuals() -> void:
 		rnode.visible = sr > 0.03 and not sunk
 		var r := lerpf(0.24, 0.055, trim)
 		rnode.scale = Vector3(r * (0.7 + 0.3 * sr), 1.0, r * (0.7 + 0.3 * sr))
-	if _rudder != null:
+	if is_instance_valid(_rudder):
 		_rudder.visible = sim.component_ratio("rudder") > 0.05
 		_rudder.rotation.z = (1.0 - sim.component_ratio("rudder")) * 0.6
 	# شکستن دکل: وقتی بادبان به‌اندازهٔ کافی آسیب دید، دکل خم می‌شود و قطعه می‌افتد.
@@ -412,7 +412,7 @@ func _apply_state_visuals() -> void:
 	# طناب پاره: طناب‌های نگه‌دارنده کج/پنهان
 	var rope_ratio := sim.component_ratio("rope")
 	for rn in _rope_nodes:
-		if rn is MeshInstance3D:
+		if is_instance_valid(rn) and rn is MeshInstance3D:
 			var rnode := rn as MeshInstance3D
 			rnode.visible = sim.alive and rope_ratio > 0.05
 			if rope_ratio <= 0.5 and rope_ratio > 0.05:
@@ -420,7 +420,7 @@ func _apply_state_visuals() -> void:
 		# دکل کج/شکسته بر اساس آسیب دکل
 	var mast_ratio := sim.component_ratio("mast")
 	for m in _masts:
-		if m is Node3D:
+		if is_instance_valid(m) and m is Node3D:
 			(m as Node3D).visible = mast_ratio > 0.05
 			if mast_ratio <= 0.05:
 				continue
@@ -466,7 +466,7 @@ func _process(delta: float) -> void:
 		var node: Node3D = g["node"]
 		if node.visible:
 			node.rotation.y = sin(_phase * 1.9 + sim.pos.x * 0.1) * 0.035 * sim.sail_trim()
-	if _flag != null:
+	if is_instance_valid(_flag):
 		_flag.rotation.y = sin(_phase * 3.2 + sim.pos.x * 0.2) * 0.18
 		_flag.position.z = sin(_phase * 2.6 + sim.pos.x * 0.15) * 0.05
 	_update_crew(delta)

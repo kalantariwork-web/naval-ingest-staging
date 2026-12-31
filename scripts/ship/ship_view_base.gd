@@ -1,4 +1,5 @@
 extends Node3D
+const MeshBatcher = preload("res://scripts/core/mesh_batcher.gd")
 ## پایهٔ نمایش سه‌بعدی کشتی: متغیرها، ساخت بدنه/دکل/توپ مشترک، مدل‌های دشمن و نوار خون.
 ## ship_view.gd از این اسکریپت ارث می‌برد و مدل‌های بازیکن و منطق به‌روزرسانی را دارد.
 
@@ -9,6 +10,7 @@ var _sail_rolls: Array = []
 var _rudder: MeshInstance3D = null
 var _masts: Array = []
 var _flag: MeshInstance3D = null
+var batch_static_meshes_enabled := false
 var _crew: Array = []
 var _flames: Array = []
 var _weapon_nodes: Array = []
@@ -68,6 +70,25 @@ func _strut(parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: Material
 
 ## بدنهٔ اصلی: جعبه + دماغهٔ نوک‌تیز + دماغهٔ پشتی، نرده و تخته‌های عرشه.
 ## خروجی: Node3D بدنه که همهٔ اجزا روی آن سوار می‌شوند.
+func batch_static_meshes() -> void:
+	if _body == null:
+		return
+	var excluded := func(n: Node) -> bool:
+		var p := n.get_parent()
+		while p != null and p != _body:
+			if p.name == "SailPivot" or p.name == "SailRoll":
+				return true
+			p = p.get_parent()
+		var nm := str(n.name)
+		return nm.begins_with("Sail") or nm.begins_with("Flag") or nm.begins_with("Jib")
+	var batcher := MeshBatcher.new()
+	batcher.batch_subtree(_body, _body, excluded)
+	for g in _sail_groups:
+		var pivot: Node3D = g["node"]
+		if is_instance_valid(pivot):
+			var sb := MeshBatcher.new()
+			sb.batch_subtree(pivot, pivot, Callable())
+
 func _make_hull(len: float, w: float, hull_h: float, m_hull: Material, m_hull_dark: Material, m_deck: Material, m_deck_dark: Material, bow_sharp := 1.0, aft_tip := 0.0) -> Node3D:
 	var body := Node3D.new()
 	body.name = "Body"

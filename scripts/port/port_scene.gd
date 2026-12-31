@@ -4,6 +4,7 @@ extends Node3D
 
 const SHIP_SCENE := preload("res://scenes/ships/Ship.tscn")
 const MaterialLibrary = preload("res://scripts/graphics/material_library.gd")
+const MeshBatcher = preload("res://scripts/core/mesh_batcher.gd")
 
 var _time := 0.0
 var _camera: Camera3D = null
@@ -22,6 +23,7 @@ func _ready() -> void:
 	_build_water()
 	_build_harbor()
 	_build_details()
+	_batch_port_static()
 	print("[Naval] Harbor materials: %d built, %d textures loaded" % [MaterialLibrary.harbor_material_count(), MaterialLibrary.harbor_texture_count()])
 	_build_camera()
 	_audio = load("res://scripts/audio/audio_manager.gd").new()
@@ -158,6 +160,7 @@ func _build_harbor() -> void:
 		var view = SHIP_SCENE.instantiate()
 		add_child(view)
 		view.setup(sim)
+		view.batch_static_meshes()
 		_moored_views.append(view)
 		_moored_bases.append(view.position)
 
@@ -272,9 +275,9 @@ func _build_details() -> void:
 	for i in 2:
 		var base := Vector3(-25.0 + i * 12.0, 0.0, 24.0)
 		var body := MeshKit.box(self, Vector3(0.7, 1.2, 0.4), base + Vector3(0.0, 1.3, 0.0), MeshKit.material(Color(0.55, 0.40, 0.25), 0.9))
-		MeshKit.sphere(self, 0.3, base + Vector3(0.0, 2.1, 0.0), MeshKit.material(Color(0.72, 0.52, 0.38), 0.85), -1.0, 8)
+		MeshKit.sphere(body, 0.3, Vector3(0.0, 0.8, 0.0), MeshKit.material(Color(0.72, 0.52, 0.38), 0.85), -1.0, 8)
 		# صندوق در دست
-		MeshKit.box(self, Vector3(0.8, 0.5, 0.6), base + Vector3(0.0, 1.0, 0.6), m_wood)
+		MeshKit.box(body, Vector3(0.8, 0.5, 0.6), Vector3(0.0, -0.3, 0.6), m_wood)
 		_workers.append({"base": base, "t": float(i) * 0.7, "node": body})
 	# نگهبان روی برج
 	MeshKit.cylinder(self, 0.25, 0.35, 1.2, Vector3(-82.0, 26.0, 22.0), MeshKit.material(Color(0.30, 0.30, 0.35), 0.9), Vector3.ZERO, 8)
@@ -295,6 +298,31 @@ func _build_details() -> void:
 		var x := -90.0 + (i % 6) * 30.0
 		var z := 10.0 + int(i / 6) * 50.0
 		mm_stones.set_instance_transform(i, Transform3D(Basis(), Vector3(x, 0.2, z)))
+
+func _batch_port_static() -> void:
+	var worker_roots: Array = []
+	for w in _workers:
+		worker_roots.append(w["node"])
+	var excluded := func(n: Node) -> bool:
+		if n.name == "Water":
+			return true
+		for r in _moored_views:
+			if _is_descendant(n, r):
+				return true
+		for r in worker_roots:
+			if _is_descendant(n, r):
+				return true
+		return false
+	var batcher := MeshBatcher.new()
+	batcher.batch_subtree(self, self, excluded)
+
+func _is_descendant(n: Node, root: Node) -> bool:
+	var p := n
+	while p != null:
+		if p == root:
+			return true
+		p = p.get_parent()
+	return false
 
 func _build_camera() -> void:
 	_camera = Camera3D.new()

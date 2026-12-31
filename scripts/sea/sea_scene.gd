@@ -1,5 +1,6 @@
 extends "res://scripts/sea/sea_fx_base.gd"
 const MaterialLibrary = preload("res://scripts/graphics/material_library.gd")
+const MeshBatcher = preload("res://scripts/core/mesh_batcher.gd")
 var settlement: Dictionary = {}
 var _boarding_soldiers: Array = []
 var _boarding_active := false
@@ -60,6 +61,7 @@ func setup(p_session: VoyageSession) -> void:
 	_build_route()
 	_build_clouds()
 	_build_ships()
+	_batch_sea_static()
 	print("[Naval] Harbor materials: %d built, %d textures loaded" % [MaterialLibrary.harbor_material_count(), MaterialLibrary.harbor_texture_count()])
 	_build_fx()
 	_build_camera()
@@ -257,17 +259,20 @@ func _build_ships() -> void:
 	_player_view = SHIP_SCENE.instantiate()
 	add_child(_player_view)
 	_player_view.setup(session.player)
+	_player_view.batch_static_meshes()
 	_ship_views.append(_player_view)
 	for e in session.enemies:
 		var v = SHIP_SCENE.instantiate()
 		add_child(v)
 		v.setup(e)
+		v.batch_static_meshes()
 		_enemy_views.append(v)
 		_ship_views.append(v)
 	for t in session.traders:
 		var v = SHIP_SCENE.instantiate()
 		add_child(v)
 		v.setup(t)
+		v.batch_static_meshes()
 		_enemy_views.append(v)
 		_ship_views.append(v)
 func start_boarding_visual(attacker: ShipSim, defender: ShipSim, captured: bool) -> void:
@@ -607,6 +612,30 @@ func _update_wake(delta: float) -> void:
 	mesh.scale = Vector3(1.5, 1.0, 1.5)
 	_fx_root.add_child(mesh)
 	_effects.append({"node": mesh, "vel": Vector3.ZERO, "life": 2.2, "max_life": 2.2, "size": 1.5, "grow": 3.0, "gravity": 0.0, "kind": "ring"})
+func _batch_sea_static() -> void:
+	var excluded_roots: Array = []
+	for v in _ship_views:
+		excluded_roots.append(v)
+	if _water_mat != null:
+		pass
+	var excluded := func(n: Node) -> bool:
+		for r in excluded_roots:
+			if _is_descendant(n, r):
+				return true
+		if n.name == "Water" or n.name == "Camera" or n.name == "Sun" or n.name == "FillLight" or n.name == "LanternLight":
+			return true
+		return false
+	var batcher := MeshBatcher.new()
+	batcher.batch_subtree(self, self, excluded)
+
+func _is_descendant(n: Node, root: Node) -> bool:
+	var p := n
+	while p != null:
+		if p == root:
+			return true
+		p = p.get_parent()
+	return false
+
 func _update_water_uniforms() -> void:
 	if _water_mat == null:
 		return

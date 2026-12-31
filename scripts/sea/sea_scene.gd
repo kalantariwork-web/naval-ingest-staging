@@ -27,6 +27,8 @@ var _lightning_timer := 0.0
 var _lightning_flash := 0.0
 var _wake_timer := 0.0
 var _balloon_visuals: Array = []
+var _quality: QualitySettings = null
+var _last_quality_level: int = -1
 func setup(p_session: VoyageSession) -> void:
 	session = p_session
 	_fx_rng.seed = 12345
@@ -75,23 +77,29 @@ func _build_environment() -> void:
 	fill.shadow_enabled = false
 	add_child(fill)
 	# اعمال سطح کیفیت ذخیره‌شده (سایه، نور، مه، AA)
-	var _q := QualitySettings.new()
-	_q.apply_to_environment(env, _sun)
-	_q.apply_to_viewport(get_viewport())
+	_quality = QualitySettings.new()
+	_quality.apply_to_environment(env, _sun)
+	_quality.apply_to_viewport(get_viewport())
+	_last_quality_level = _quality.level
 func _build_water() -> void:
 	var water := WaterPlane.create(session.weather.weather_key, session.weather.wind_strength, 3200.0)
 	_water_mat = water.material_override as ShaderMaterial
-	QualitySettings.new().apply_water(_water_mat)
+	if _quality == null:
+		_quality = QualitySettings.new()
+	_quality.apply_water(_water_mat)
 	add_child(water)
 
 
 func apply_quality() -> void:
-	var q := QualitySettings.new()
+	if _quality == null:
+		_quality = QualitySettings.new()
+	_quality.load_settings()
 	if _env != null and _env.environment != null:
-		q.apply_to_environment(_env.environment, _sun)
-	q.apply_to_viewport(get_viewport())
+		_quality.apply_to_environment(_env.environment, _sun)
+	_quality.apply_to_viewport(get_viewport())
 	if _water_mat != null:
-		q.apply_water(_water_mat)
+		_quality.apply_water(_water_mat)
+	_last_quality_level = _quality.level
 func _build_route() -> void:
 	var m_stone := MeshKit.material(Color(0.50, 0.49, 0.45), 0.95)
 	var m_stone_dark := MeshKit.material(Color(0.36, 0.35, 0.33), 0.95)
@@ -172,7 +180,7 @@ func _build_clouds() -> void:
 		Vector3(680.0, 158.0, 260.0), Vector3(-120.0, 175.0, 760.0), Vector3(340.0, 150.0, 880.0),
 		Vector3(-720.0, 130.0, -300.0), Vector3(560.0, 170.0, -120.0),
 	]
-	var qscale := QualitySettings.new().cloud_count_scale()
+	var qscale := (_quality.cloud_count_scale() if _quality != null else 1.0)
 	var count := int(clusters.size() * qscale)
 	count = clampi(count, 3, clusters.size())
 	for ci in range(count):
@@ -356,6 +364,12 @@ func _process(delta: float) -> void:
 	if not session.finished:
 		session.update(delta)
 	_apply_weather_visuals(session.weather.weather_key)
+	# Auto Quality بر اساس FPS (با تأخیر داخل update_auto)
+	if _quality != null:
+		var _prev_lvl := _quality.level
+		_quality.update_auto(delta)
+		if _quality.level != _prev_lvl:
+			apply_quality()
 	# رعدوبرق در طوفان
 	if _current_weather == "storm":
 		_lightning_timer -= delta
@@ -785,17 +799,15 @@ func _find_balloon_attack(attack_id: String) -> Dictionary:
 
 
 func _spawn_balloon_explosion(pos: Vector3) -> void:
-	var node := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
 	sphere.radial_segments = 10
 	sphere.rings = 5
-	node.mesh = sphere
 	var mat := MeshKit.emissive_material(Color(1.0, 0.6, 0.2), 2.0)
-	node.material_override = mat
+	var node := _acquire_effect_node(sphere, mat)
 	node.position = pos
-	add_child(node)
+	_fx_root.add_child(node)
 	# نور انفجار
 	var boom_light := OmniLight3D.new()
 	boom_light.position = pos + Vector3(0.0, 3.0, 0.0)
@@ -810,26 +822,24 @@ func _spawn_balloon_explosion(pos: Vector3) -> void:
 			boom_light.queue_free()
 	)
 	# موج آب ساده
-	var ripple := MeshInstance3D.new()
 	var rcyl := CylinderMesh.new()
 	rcyl.top_radius = 1.0
 	rcyl.bottom_radius = 1.0
 	rcyl.height = 0.1
 	rcyl.radial_segments = 16
 	rcyl.rings = 1
-	ripple.mesh = rcyl
 	var rmat := MeshKit.material(Color(0.9, 0.95, 1.0, 0.4), 1.0)
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ripple.material_override = rmat
+	var ripple := _acquire_effect_node(rcyl, rmat)
 	ripple.position = Vector3(pos.x, 0.05, pos.z)
-	add_child(ripple)
+	_fx_root.add_child(ripple)
 	# انیمیشن ساده با تایمر
 	var t := get_tree().create_timer(1.2)
 	t.timeout.connect(func():
 		if is_instance_valid(node):
-			node.queue_free()
+			_release_effect_node(node)
 		if is_instance_valid(ripple):
-			ripple.queue_free()
+			_release_effect_node(ripple)
 	)
 	# بزرگ شدن
 	var tw := create_tween()

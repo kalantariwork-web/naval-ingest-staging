@@ -77,6 +77,7 @@ var _btn_target: Button = null
 var _btn_cam: Button = null
 var _btn_help: Button = null
 var _btn_exit: Button = null
+var _gfx_btn: Button = null
 var _btn_board: Button = null
 var _btn_balloon: Button = null
 var _reload_panel: PanelContainer = null
@@ -105,12 +106,11 @@ func _build() -> void:
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.resized.connect(_layout)
-	var gbtn := Button.new()
-	gbtn.text = "⚙"
-	gbtn.custom_minimum_size = Vector2(44, 44)
-	gbtn.position = Vector2(12, 12)
-	gbtn.pressed.connect(_open_graphics_settings)
-	_root.add_child(gbtn)
+	_gfx_btn = Button.new()
+	_gfx_btn.text = "⚙"
+	_gfx_btn.custom_minimum_size = Vector2(48, 48)
+	_gfx_btn.pressed.connect(_open_graphics_settings)
+	_root.add_child(_gfx_btn)
 	_ship_panel = UiKit.panel()
 	_ship_panel.custom_minimum_size.x = 340.0
 	_ship_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -330,6 +330,8 @@ func _layout() -> void:
 		_reload_panel.position = Vector2(vp.x - _reload_panel.size.x - PANEL_MARGIN, _buttons_panel.position.y - _reload_panel.size.y - 8.0)
 	if _btn_help != null and _mission_panel != null:
 		_btn_help.position = Vector2(vp.x - _btn_help.size.x - PANEL_MARGIN, _mission_panel.position.y + _mission_panel.size.y + 8.0)
+	if _gfx_btn != null:
+		_gfx_btn.position = Vector2(PANEL_MARGIN, vp.y - _gfx_btn.size.y - PANEL_MARGIN)
 	if _joystick != null:
 		_joystick.position = Vector2.ZERO
 		if _joystick.size != Vector2(vp.x * 0.5, vp.y):

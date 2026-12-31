@@ -9,6 +9,7 @@ const SHIP_SCENE := preload("res://scenes/ships/Ship.tscn")
 
 var state: GameState = null
 var selected_ship_id := ""
+var port_scene = null
 var selected_mission_id := ""
 var _prep_food := -1
 var _prep_water := -1
@@ -124,6 +125,8 @@ func _open_graphics_settings() -> void:
 	overlay.changed.connect(func():
 		var q := QualitySettings.new()
 		q.apply_to_viewport(get_viewport())
+		if port_scene != null and port_scene.has_method("apply_quality"):
+			port_scene.apply_quality()
 	)
 	add_child(overlay)
 

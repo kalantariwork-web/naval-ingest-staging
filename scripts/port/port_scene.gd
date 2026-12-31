@@ -7,6 +7,8 @@ const SHIP_SCENE := preload("res://scenes/ships/Ship.tscn")
 var _time := 0.0
 var _camera: Camera3D = null
 var _water_mat: ShaderMaterial = null
+var _env: Environment = null
+var _sun: DirectionalLight3D = null
 
 
 func _ready() -> void:
@@ -42,13 +44,15 @@ func _build_environment() -> void:
 	we.name = "WorldEnvironment"
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
+	_sun = DirectionalLight3D.new()
+	var sun := _sun
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
 	sun.light_energy = 1.15
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
 	add_child(sun)
+	_env = env
 	var _q := QualitySettings.new()
 	_q.apply_to_environment(env, sun)
 	_q.apply_to_viewport(get_viewport())
@@ -128,3 +132,13 @@ func _build_camera() -> void:
 	_camera.position = Vector3(6.0, 23.0, 104.0)
 	_camera.look_at(Vector3(0.0, 3.0, 26.0), Vector3.UP)
 	_camera.current = true
+
+
+func apply_quality() -> void:
+	var q := QualitySettings.new()
+	q.load_settings()
+	if _env != null and _sun != null:
+		q.apply_to_environment(_env, _sun)
+	q.apply_to_viewport(get_viewport())
+	if _water_mat != null:
+		q.apply_water(_water_mat)

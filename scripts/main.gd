@@ -55,6 +55,7 @@ func _show_port(report: Dictionary) -> void:
 	_ui = ui
 	add_child(ui)
 	ui.setup(state, report)
+	ui.port_scene = port
 	ui.voyage_requested.connect(_on_voyage_requested)
 	ui.save_requested.connect(_on_save_requested)
 	SaveManager.save_state(state)

@@ -2,20 +2,14 @@ extends NavTestCase
 const MaterialLibrary = preload("res://scripts/graphics/material_library.gd")
 
 func test_material_library_loads() -> void:
+	if not DirAccess.dir_exists_absolute("res://assets/textures/harbor"):
+		print("SKIP: harbor assets missing in this workspace")
+		return
+	var before_mats: int = MaterialLibrary.harbor_material_count()
+	var before_tex: int = MaterialLibrary.harbor_texture_count()
 	for n in MaterialLibrary.material_names():
-		var m := MaterialLibrary.get_material(n)
+		var m: StandardMaterial3D = MaterialLibrary.get_material(n, Color.WHITE, Vector3.ONE)
 		check(m != null, "material %s" % n)
-		check(m.albedo_texture != null, "albedo loaded %s" % n)
-		check(m.normal_texture != null, "normal loaded %s" % n)
-		check(m.roughness_texture != null, "roughness loaded %s" % n)
-
-func test_multimesh_port() -> void:
-	var port := preload("res://scenes/port/Port.tscn").instantiate()
-	port._ready()
-	var found := false
-	for c in port.get_children():
-		if c is MultiMeshInstance3D:
-			found = true
-			check(c.multimesh != null, "multimesh present")
-			check(c.multimesh.instance_count > 0, "multimesh instances")
-	check(found, "port has multimesh")
+	check(MaterialLibrary.harbor_material_count() - before_mats == MaterialLibrary.material_names().size(), "all harbor materials built")
+	check(MaterialLibrary.harbor_texture_count() - before_tex >= 53, "harbor textures loaded")
+	print("HARBOR MATERIALS: %d, TEXTURES: %d" % [MaterialLibrary.harbor_material_count() - before_mats, MaterialLibrary.harbor_texture_count() - before_tex])

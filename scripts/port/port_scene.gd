@@ -7,6 +7,8 @@ const MaterialLibrary = preload("res://scripts/graphics/material_library.gd")
 
 var _time := 0.0
 var _camera: Camera3D = null
+var _moored_views: Array = []
+var _moored_bases: Array = []
 var _water_mat: ShaderMaterial = null
 var _env: Environment = null
 var _quality: QualityManager = null
@@ -20,6 +22,7 @@ func _ready() -> void:
 	_build_water()
 	_build_harbor()
 	_build_details()
+	print("[Naval] Harbor materials: %d built, %d textures loaded" % [MaterialLibrary.harbor_material_count(), MaterialLibrary.harbor_texture_count()])
 	_build_camera()
 	_audio = load("res://scripts/audio/audio_manager.gd").new()
 	add_child(_audio)
@@ -36,6 +39,11 @@ func _process(delta: float) -> void:
 		var node: Node3D = w["node"]
 		if is_instance_valid(node):
 			node.position = base + Vector3(sin(t) * 2.0, 0.0, cos(t * 0.7) * 0.5)
+	for i in _moored_views.size():
+		var v: Node3D = _moored_views[i]
+		if is_instance_valid(v):
+			var base: Vector3 = _moored_bases[i]
+			v.position = base + Vector3(0.0, sin(_time * 0.8 + float(i)) * 0.08, 0.0)
 	if _camera != null:
 		_camera.position = Vector3(sin(_time * 0.06) * 24.0 + 6.0, 23.0, 104.0)
 		_camera.look_at(Vector3(0.0, 3.0, 26.0), Vector3.UP)
@@ -143,6 +151,8 @@ func _build_harbor() -> void:
 		var view = SHIP_SCENE.instantiate()
 		add_child(view)
 		view.setup(sim)
+		_moored_views.append(view)
+		_moored_bases.append(view.position)
 
 
 func _build_details() -> void:

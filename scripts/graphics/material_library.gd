@@ -2,26 +2,56 @@ class_name MaterialLibrary
 extends RefCounted
 
 const HARBOR_DIR := "res://assets/textures/harbor"
-const PBR_DIR := "res://assets/textures/pbr"
 
 static var _definitions := {
-	"limestone_a": {"base": "stone", "tint": Color(0.92, 0.88, 0.78), "metallic": 0.0, "roughness": 0.92},
-	"limestone_b": {"base": "stone", "tint": Color(0.86, 0.82, 0.72), "metallic": 0.0, "roughness": 0.90},
-	"limestone_c": {"base": "stone", "tint": Color(0.78, 0.74, 0.66), "metallic": 0.0, "roughness": 0.88},
-	"coral_a": {"base": "stone", "tint": Color(0.82, 0.70, 0.52), "metallic": 0.0, "roughness": 0.85},
-	"paving_a": {"base": "stone", "tint": Color(0.72, 0.70, 0.64), "metallic": 0.0, "roughness": 0.80},
-	"cobble_a": {"base": "stone", "tint": Color(0.62, 0.60, 0.56), "metallic": 0.0, "roughness": 0.82},
-	"plaster_a": {"base": "fabric", "tint": Color(0.90, 0.86, 0.76), "metallic": 0.0, "roughness": 0.75},
-	"plaster_b": {"base": "fabric", "tint": Color(0.84, 0.80, 0.70), "metallic": 0.0, "roughness": 0.72},
-	"wood_sea_a": {"base": "wood", "tint": Color(0.50, 0.36, 0.22), "metallic": 0.0, "roughness": 0.85},
-	"wood_sea_b": {"base": "wood", "tint": Color(0.42, 0.30, 0.18), "metallic": 0.0, "roughness": 0.88},
-	"wood_sea_c": {"base": "wood", "tint": Color(0.34, 0.24, 0.14), "metallic": 0.0, "roughness": 0.90},
-	"brick_a": {"base": "stone", "tint": Color(0.70, 0.42, 0.30), "metallic": 0.0, "roughness": 0.86},
-	"metal_rust": {"base": "metal", "tint": Color(0.55, 0.40, 0.30), "metallic": 0.75, "roughness": 0.70},
-	"rope_a": {"base": "fabric", "tint": Color(0.55, 0.46, 0.30), "metallic": 0.0, "roughness": 0.92},
-	"fabric_a": {"base": "fabric", "tint": Color(0.85, 0.80, 0.70), "metallic": 0.0, "roughness": 0.88},
-	"salt_a": {"base": "stone", "tint": Color(0.95, 0.94, 0.90), "metallic": 0.0, "roughness": 0.60},
+	"limestone_a": {"tint": Color(0.92, 0.88, 0.78), "metallic": 0.0, "roughness": 0.92},
+	"limestone_b": {"tint": Color(0.86, 0.82, 0.72), "metallic": 0.0, "roughness": 0.90},
+	"limestone_c": {"tint": Color(0.78, 0.74, 0.66), "metallic": 0.0, "roughness": 0.88},
+	"coral_a": {"tint": Color(0.82, 0.70, 0.52), "metallic": 0.0, "roughness": 0.85},
+	"paving_a": {"tint": Color(0.72, 0.70, 0.64), "metallic": 0.0, "roughness": 0.80},
+	"cobble_a": {"tint": Color(0.62, 0.60, 0.56), "metallic": 0.0, "roughness": 0.82},
+	"plaster_a": {"tint": Color(0.90, 0.86, 0.76), "metallic": 0.0, "roughness": 0.75},
+	"plaster_b": {"tint": Color(0.84, 0.80, 0.70), "metallic": 0.0, "roughness": 0.72},
+	"wood_sea_a": {"tint": Color(0.50, 0.36, 0.22), "metallic": 0.0, "roughness": 0.85},
+	"wood_sea_b": {"tint": Color(0.42, 0.30, 0.18), "metallic": 0.0, "roughness": 0.88},
+	"wood_sea_c": {"tint": Color(0.34, 0.24, 0.14), "metallic": 0.0, "roughness": 0.90},
+	"brick_a": {"tint": Color(0.70, 0.42, 0.30), "metallic": 0.0, "roughness": 0.86},
+	"metal_rust": {"tint": Color(0.55, 0.40, 0.30), "metallic": 0.75, "roughness": 0.70},
+	"rope_a": {"tint": Color(0.55, 0.46, 0.30), "metallic": 0.0, "roughness": 0.92},
+	"fabric_a": {"tint": Color(0.85, 0.80, 0.70), "metallic": 0.0, "roughness": 0.88},
+	"salt_a": {"tint": Color(0.95, 0.94, 0.90), "metallic": 0.0, "roughness": 0.60},
 }
+
+# Expected maps from the user's fixed harbor file list.
+static var _expected_maps := {
+	"brick_a": ["ao", "color", "nor", "rough"],
+	"cobble_a": ["color", "nor", "rough"],
+	"coral_a": ["ao", "color", "nor", "rough"],
+	"fabric_a": ["ao", "color", "nor", "rough"],
+	"limestone_a": ["ao", "color", "nor", "rough"],
+	"limestone_b": ["ao", "color", "nor", "rough"],
+	"limestone_c": ["ao", "color", "nor", "rough"],
+	"metal_rust": ["ao", "color", "nor", "rough"],
+	"paving_a": ["color", "nor", "rough"],
+	"plaster_a": ["ao", "color", "nor", "rough"],
+	"plaster_b": ["ao", "color", "nor", "rough"],
+	"rope_a": ["color", "metal", "nor", "rough"],
+	"salt_a": ["ao", "color", "nor", "rough"],
+	"wood_sea_a": ["ao", "color", "metal", "nor", "rough"],
+	"wood_sea_b": ["ao", "color", "nor", "rough"],
+	"wood_sea_c": ["color", "nor", "rough"],
+}
+
+static var _suffix := {
+	"color": "color",
+	"normal": "nor",
+	"roughness": "rough",
+	"ao": "ao",
+	"metallic": "metal",
+}
+
+static var _materials_built := 0
+static var _textures_loaded := 0
 
 static func material_names() -> PackedStringArray:
 	var out := PackedStringArray()
@@ -32,65 +62,72 @@ static func material_names() -> PackedStringArray:
 static func has_material(name: String) -> bool:
 	return _definitions.has(name)
 
-static func _kind_matches(file: String, kind: String, name: String) -> bool:
-	var f := file.to_lower()
-	var stem := file.get_basename().to_lower()
-	if kind == "color" and stem == name.to_lower():
-		return true
-	match kind:
-		"color":
-			return f.contains("color") or f.contains("albedo") or f.contains("diff") or f.contains("base")
-		"normal":
-			return f.contains("nor") or f.contains("normal")
-		"roughness":
-			return f.contains("rough")
-		"ao":
-			return f.contains("ao") or f.contains("occlusion")
-		"metallic":
-			return f.contains("metal")
-		_:
-			return false
+static func harbor_material_count() -> int:
+	return _materials_built
 
-static func _find_texture(name: String, kind: String, required: bool = true) -> String:
-	var dir := DirAccess.open(HARBOR_DIR)
-	if dir == null:
-		if required:
-			push_error("MaterialLibrary: cannot open directory %s" % HARBOR_DIR)
-		return ""
-	dir.list_dir_begin()
-	var best := ""
-	var file := dir.get_next()
-	while file != "":
-		if not dir.current_is_dir():
-			if file.get_basename().to_lower().begins_with(name.to_lower()) and _kind_matches(file, kind, name):
-				if best == "" or file < best:
-					best = file
-		file = dir.get_next()
-	dir.list_dir_end()
-	if best == "":
-		if required:
-			push_error("MaterialLibrary: missing %s texture for %s in %s" % [kind, name, HARBOR_DIR])
-		return ""
-	return HARBOR_DIR + "/" + best
+static func harbor_texture_count() -> int:
+	return _textures_loaded
 
-static func get_material(name: String, albedo_tint: Color = Color.WHITE, uv_scale: Vector3 = Vector3.ONE, quality_level: int = -1) -> StandardMaterial3D:
-	var def: Dictionary = _definitions.get(name, {"base": "stone", "tint": Color.WHITE, "metallic": 0.0, "roughness": 0.9})
+static func _expected(name: String, kind: String) -> bool:
+	var maps: Array = _expected_maps.get(name, [])
+	return maps.has(kind if kind != "normal" and kind != "roughness" and kind != "metallic" else ("nor" if kind == "normal" else ("rough" if kind == "roughness" else "metal")))
+
+static func _texture_path(base_dir: String, name: String, kind: String) -> String:
+	var map_name := kind
+	if kind == "normal":
+		map_name = "nor"
+	elif kind == "roughness":
+		map_name = "rough"
+	elif kind == "metallic":
+		map_name = "metal"
+	return base_dir + "/" + name + "_" + map_name + ".jpg"
+
+static func _find_texture(name: String, kind: String, base_dir: String = HARBOR_DIR, required: bool = false) -> String:
+	var path := _texture_path(base_dir, name, kind)
+	var exists := ResourceLoader.exists(path) or FileAccess.file_exists(path)
+	if exists:
+		if base_dir == HARBOR_DIR:
+			_textures_loaded += 1
+		return path
+	if required:
+		push_error("MaterialLibrary: missing texture file %s" % path)
+	return ""
+
+static func get_material(name: String, albedo_tint: Color = Color.WHITE, uv_scale: Vector3 = Vector3.ONE, quality_level: int = -1, base_dir: String = HARBOR_DIR) -> StandardMaterial3D:
+	var def: Dictionary = _definitions.get(name, {"tint": Color.WHITE, "metallic": 0.0, "roughness": 0.9})
 	var tint: Color = albedo_tint if albedo_tint != Color.WHITE else Color(def["tint"])
 	var need_metal := float(def.get("metallic", 0.0)) > 0.0
+	var color_req := _expected(name, "color")
+	var normal_req := _expected(name, "normal")
+	var rough_req := _expected(name, "roughness")
+	var ao_req := _expected(name, "ao")
+	var metal_req := _expected(name, "metallic")
+	var color_path := _find_texture(name, "color", base_dir, color_req)
+	var normal_path := _find_texture(name, "normal", base_dir, normal_req)
+	var rough_path := _find_texture(name, "roughness", base_dir, rough_req)
+	var metal_path := _find_texture(name, "metallic", base_dir, metal_req and need_metal)
+	var ao_path := _find_texture(name, "ao", base_dir, ao_req)
+	if color_path == "" or normal_path == "" or rough_path == "":
+		push_error("MaterialLibrary: material %s uses simple color because a required texture is missing" % name)
+		var simple := MeshKit.material(tint, float(def.get("roughness", 0.9)), float(def.get("metallic", 0.0)))
+		if base_dir == HARBOR_DIR:
+			_materials_built += 1
+		return simple
 	var m := MeshKit.pbr_material(
-		_find_texture(name, "color", true),
-		_find_texture(name, "normal", true),
-		_find_texture(name, "roughness", true),
-		_find_texture(name, "metallic", need_metal),
-		_find_texture(name, "ao", false),
+		color_path,
+		normal_path,
+		rough_path,
+		metal_path,
+		ao_path,
 		tint,
 		float(def.get("roughness", 0.9)),
 		float(def.get("metallic", 0.0)),
 		uv_scale
 	)
-	# quality-aware texture scale is handled by uv_scale; keep mipmaps enabled by default.
 	if quality_level >= 0 and quality_level <= 1:
 		m.uv1_scale = uv_scale * 0.75
+	if base_dir == HARBOR_DIR:
+		_materials_built += 1
 	return m
 
 static func tint_for(name: String) -> Color:

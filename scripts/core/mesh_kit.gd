@@ -72,6 +72,7 @@ static func _load_texture(path: String) -> Texture2D:
 	var img := Image.new()
 	if img.load(path) == OK:
 		return ImageTexture.create_from_image(img)
+	push_error("MeshKit: cannot load texture %s" % path)
 	return null
 
 static func pbr_material(albedo_path: String = "", normal_path: String = "", roughness_path: String = "", metallic_path: String = "", ao_path: String = "", albedo_tint: Color = Color.WHITE, roughness_scale: float = 1.0, metallic_scale: float = 0.0, uv_scale: Vector3 = Vector3.ONE) -> StandardMaterial3D:

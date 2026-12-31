@@ -16,6 +16,9 @@ uniform float wave_speed = 1.0;
 uniform float foam_amount = 0.25;
 uniform float water_alpha = 1.0;
 uniform float glint_intensity = 1.0;
+uniform vec2 dock_center = vec2(-18.0, 0.0);
+uniform int ship_count = 0;
+uniform vec2 ship_pos[16];
 
 varying vec3 v_world;
 varying float crest;
@@ -66,11 +69,10 @@ void fragment() {
 	vec3 wn = normalize(vec3(-g.x, 1.0, -g.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 
-	// رنگ: نزدیک کم‌عمق‌تر و فیروزه‌ای‌تر، دور عمیق‌تر و آبی‌تر.
-	float dist = length(v_world - CAMERA_POSITION_WORLD);
-	float near_mix = clamp(dist / 140.0, 0.0, 1.0);
+	// رنگ: نزدیک ساحل فیروزه‌ای روشن، دور آبی تیره.
+	float depth_mix = clamp((v_world.x + 26.0) / 260.0, 0.0, 1.0);
 	float up = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 body = mix(shallow_color, deep_color, 0.30 + 0.70 * near_mix);
+	vec3 body = mix(shallow_color, deep_color, 0.15 + 0.85 * depth_mix);
 	// بازتاب آسمان/افق با فرنل
 	float fres = pow(1.0 - up, 4.0);
 	vec3 sky_ref = mix(horizon_color, vec3(0.34, 0.56, 0.78), clamp(up * 1.2, 0.0, 1.0));
@@ -87,8 +89,23 @@ void fragment() {
 	float lines = smoothstep(0.88, 0.995, line_a * 0.55 + line_b * 0.45 + crest * 0.25) * foam_amount * 0.50;
 	col = mix(col, foam_color, clamp(crest_foam * 0.65 + lines, 0.0, 0.85));
 
+	// تیرگی زیر اسکله و زیر بدنه کشتی‌ها.
+	float dock_d = distance(v_world.xz, dock_center);
+	float dock_dark = smoothstep(14.0, 4.0, dock_d);
+	float ship_dark = 0.0;
+	float contact_foam = dock_dark * 0.20;
+	for (int i = 0; i < 16; i++) {
+		if (i >= ship_count) break;
+		float sd = distance(v_world.xz, ship_pos[i]);
+		ship_dark = max(ship_dark, smoothstep(18.0, 3.0, sd));
+		contact_foam += smoothstep(12.0, 2.5, sd) * 0.30;
+	}
+	float dark = clamp(dock_dark * 0.30 + ship_dark * 0.22, 0.0, 0.45);
+	col *= (1.0 - dark);
+	col = mix(col, foam_color, clamp(contact_foam, 0.0, 0.65));
+
 	ALBEDO = col;
-	ROUGHNESS = mix(0.06, 0.24, near_mix);
+	ROUGHNESS = mix(0.06, 0.24, depth_mix);
 	SPECULAR = 0.85;
 	METALLIC = 0.0;
 	// برق خورشید روی سطح آب: درخشش اضافه در جهت بازتاب خورشید.
@@ -96,6 +113,6 @@ void fragment() {
 	vec3 H = normalize(V + normalize(sun_dir));
 	float ndh = max(dot(wn, H), 0.0);
 	float glint = pow(ndh, 220.0) * 1.6 + pow(ndh, 28.0) * 0.22;
-	EMISSION = vec3(1.0, 0.95, 0.82) * glint * glint_intensity * (0.55 + 0.45 * (1.0 - near_mix));
+	EMISSION = vec3(1.0, 0.95, 0.82) * glint * glint_intensity * (0.55 + 0.45 * (1.0 - depth_mix));
 	ALPHA = water_alpha;
 }

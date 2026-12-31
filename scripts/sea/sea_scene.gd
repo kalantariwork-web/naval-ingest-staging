@@ -59,6 +59,7 @@ func setup(p_session: VoyageSession) -> void:
 	_build_route()
 	_build_clouds()
 	_build_ships()
+	print("[Naval] Harbor materials: %d built, %d textures loaded" % [MaterialLibrary.harbor_material_count(), MaterialLibrary.harbor_texture_count()])
 	_build_fx()
 	_build_camera()
 	_apply_weather_visuals(session.weather.weather_key, true)
@@ -549,6 +550,7 @@ func _process(delta: float) -> void:
 	_update_effects(delta)
 	_update_clouds(delta)
 	_update_wake(delta)
+	_update_water_uniforms()
 	_update_camera(delta, false)
 	_update_lod()
 	_update_performance(delta)
@@ -594,6 +596,18 @@ func _update_wake(delta: float) -> void:
 	mesh.scale = Vector3(1.5, 1.0, 1.5)
 	_fx_root.add_child(mesh)
 	_effects.append({"node": mesh, "vel": Vector3.ZERO, "life": 2.2, "max_life": 2.2, "size": 1.5, "grow": 3.0, "gravity": 0.0, "kind": "ring"})
+func _update_water_uniforms() -> void:
+	if _water_mat == null:
+		return
+	_water_mat.set_shader_parameter("dock_center", Vector2(WorldLayout.DOCK_CENTER.x, WorldLayout.DOCK_CENTER.y))
+	var positions: Array = []
+	var count := mini(_ship_views.size(), 16)
+	for i in count:
+		var v: Node3D = _ship_views[i]
+		positions.append(Vector2(v.position.x, v.position.z))
+	_water_mat.set_shader_parameter("ship_count", count)
+	_water_mat.set_shader_parameter("ship_pos", positions)
+
 func _update_boarding(delta: float) -> void:
 	if not _boarding_active:
 		return

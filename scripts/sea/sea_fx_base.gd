@@ -83,6 +83,29 @@ func _on_shot_fired(info: Dictionary) -> void:
 	})
 	projectiles_spawned_total += 1
 	_spawn_smoke_burst(from, 4, 0.55, 1.0, 14.0)
+	# شعلهٔ دهانهٔ سلاح
+	var flash := MeshInstance3D.new()
+	flash.mesh = _proj_meshes["sphere"]
+	flash.material_override = _fx_material(Color(1.0, 0.85, 0.45), true)
+	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flash.position = from
+	flash.scale = Vector3.ONE * 0.6
+	_proj_root.add_child(flash)
+	_effects.append({"node": flash, "vel": Vector3.ZERO, "life": 0.18, "max_life": 0.18, "size": 0.6, "grow": 2.0, "gravity": 0.0, "kind": "ring"})
+	effects_spawned_total += 1
+	# نور لحظه‌ای
+	var fl := OmniLight3D.new()
+	fl.position = from
+	fl.light_color = Color(1.0, 0.75, 0.35)
+	fl.light_energy = 3.0
+	fl.omni_range = 25.0
+	fl.shadow_enabled = false
+	_proj_root.add_child(fl)
+	var ft := get_tree().create_timer(0.15)
+	ft.timeout.connect(func():
+		if is_instance_valid(fl):
+			fl.queue_free()
+	)
 func _spawn_smoke_burst(pos: Vector3, count: int, size: float, life: float, drift: float) -> void:
 	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
 	var mat := _fx_material(Color(0.62, 0.62, 0.62))
@@ -220,6 +243,8 @@ func _spawn_impact(p: Dictionary) -> void:
 		_spawn_dust_burst(end_pos, 4, 0.42, 0.9)
 		_spawn_smoke_burst(end_pos, 4, 0.65, 1.3, 12.0)
 		_spawn_spark_burst(end_pos, Color(1.0, 0.50, 0.12), 3, 4.5, 0.55, 0.26)
+		# تراشهٔ چوب
+		_spawn_wood_chips(end_pos, 6)
 		if bool(info.get("burn", false)):
 			_spawn_spark_burst(end_pos, Color(1.0, 0.40, 0.10), 7, 5.0, 0.75, 0.30)
 			_spawn_smoke_burst(end_pos, 5, 0.8, 1.6, 10.0)
@@ -227,6 +252,36 @@ func _spawn_impact(p: Dictionary) -> void:
 			_spawn_spark_burst(end_pos, Color(1.0, 0.50, 0.12), 14, 11.0, 0.9, 0.45)
 			_spawn_spark_burst(end_pos, Color(0.25, 0.24, 0.24), 6, 6.0, 1.1, 0.55)
 			_spawn_smoke_burst(end_pos, 9, 1.0, 2.0, 14.0)
+			# ستون آب
+			var col := MeshInstance3D.new()
+			var ccyl := CylinderMesh.new()
+			ccyl.top_radius = 2.0
+			ccyl.bottom_radius = 3.5
+			ccyl.height = 1.0
+			ccyl.radial_segments = 12
+			ccyl.rings = 1
+			col.mesh = ccyl
+			var cmat := MeshKit.material(Color(0.85, 0.92, 0.98, 0.6), 1.0)
+			cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			col.material_override = cmat
+			col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			col.position = Vector3(end_pos.x, 0.5, end_pos.z)
+			_fx_root.add_child(col)
+			_effects.append({"node": col, "vel": Vector3(0.0, 6.0, 0.0), "life": 0.9, "max_life": 0.9, "size": 1.0, "grow": 0.0, "gravity": 8.0, "kind": "ring"})
+			effects_spawned_total += 1
+			# نور لحظه‌ای انفجار
+			var el := OmniLight3D.new()
+			el.position = end_pos + Vector3(0.0, 4.0, 0.0)
+			el.light_color = Color(1.0, 0.7, 0.3)
+			el.light_energy = 6.0
+			el.omni_range = 80.0
+			el.shadow_enabled = false
+			_fx_root.add_child(el)
+			var et := get_tree().create_timer(0.6)
+			et.timeout.connect(func():
+				if is_instance_valid(el):
+					el.queue_free()
+			)
 			_shake = maxf(_shake, 0.55)
 		elif near_player or not is_player:
 			_shake = maxf(_shake, 0.28)
@@ -236,6 +291,25 @@ func _spawn_impact(p: Dictionary) -> void:
 		_spawn_splash(Vector3(end_pos.x, 0.12, end_pos.z))
 		if near_player:
 			_shake = maxf(_shake, 0.06)
+func _spawn_wood_chips(pos: Vector3, count: int) -> void:
+	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
+	var mat := _fx_material(Color(0.55, 0.38, 0.22))
+	for i in count:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _proj_meshes["box"]
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var s := _fx_rng.randf_range(0.12, 0.28)
+		mi.scale = Vector3(s * 1.6, s * 0.4, s * 0.9)
+		mi.position = pos + Vector3(_fx_rng.randf_range(-0.4, 0.4), _fx_rng.randf_range(0.0, 0.6), _fx_rng.randf_range(-0.4, 0.4))
+		_fx_root.add_child(mi)
+		var dir := Vector3(_fx_rng.randf_range(-1.0, 1.0), _fx_rng.randf_range(0.5, 1.5), _fx_rng.randf_range(-1.0, 1.0)).normalized()
+		_effects.append({
+			"node": mi, "vel": dir * _fx_rng.randf_range(3.0, 6.0), "life": _fx_rng.randf_range(0.6, 1.1), "max_life": 1.0,
+			"size": s, "grow": 0.0, "gravity": FX_GRAVITY * 1.2, "kind": "spark",
+		})
+		effects_spawned_total += 1
+
 func _spawn_spark_burst(pos: Vector3, color: Color, count: int, speed: float, life: float, size: float) -> void:
 	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
 	var mesh: Mesh = _proj_meshes["box"] if count > 5 else _proj_meshes["sphere"]

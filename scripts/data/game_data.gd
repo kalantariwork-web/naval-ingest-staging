@@ -221,18 +221,54 @@ const ENEMIES := {
 		"weapon_name_fa": "فرماندهی", "length": 32.0, "width": 9.5, "mast_h": 20.0,
 		"colors": {"hull": Color(0.18, 0.18, 0.22), "deck": Color(0.35, 0.30, 0.24), "sail": Color(0.95, 0.90, 0.70), "flag": Color(0.95, 0.75, 0.20)},
 	},
+	"chaser": {
+		"name_fa": "تعقیب‌گر مستقیم", "hull_hp": 300.0, "speed_kn": 14.0, "accuracy": 0.55,
+		"damage": 15.0, "reload": 3.0, "range": 120.0, "agility": 1.4, "crew": 6,
+		"weapon_name_fa": "تیر و کمان", "length": 10.0, "width": 2.6, "mast_h": 5.0,
+		"colors": {"hull": Color(0.42, 0.25, 0.20), "deck": Color(0.55, 0.40, 0.28), "sail": Color(0.72, 0.32, 0.26), "flag": Color(0.15, 0.12, 0.12)},
+	},
+	"sniper": {
+		"name_fa": "تیرانداز دور", "hull_hp": 500.0, "speed_kn": 10.0, "accuracy": 0.65,
+		"damage": 25.0, "reload": 4.0, "range": 150.0, "agility": 1.1, "crew": 10,
+		"weapon_name_fa": "کمان سنگین", "length": 12.0, "width": 3.4, "mast_h": 7.0,
+		"colors": {"hull": Color(0.38, 0.26, 0.18), "deck": Color(0.55, 0.42, 0.28), "sail": Color(0.75, 0.62, 0.38), "flag": Color(0.55, 0.20, 0.12)},
+	},
+	"protector": {
+		"name_fa": "محافظ کاروان", "hull_hp": 3200.0, "speed_kn": 7.0, "accuracy": 0.75,
+		"damage": 180.0, "reload": 8.0, "range": 200.0, "agility": 0.7, "crew": 32,
+		"weapon_name_fa": "فرماندهی", "length": 32.0, "width": 9.5, "mast_h": 20.0,
+		"colors": {"hull": Color(0.18, 0.18, 0.22), "deck": Color(0.35, 0.30, 0.24), "sail": Color(0.95, 0.90, 0.70), "flag": Color(0.95, 0.75, 0.20)},
+	},
+	"ambusher": {
+		"name_fa": "کمین‌گر", "hull_hp": 900.0, "speed_kn": 11.0, "accuracy": 0.50,
+		"damage": 40.0, "reload": 6.0, "range": 90.0, "agility": 1.2, "crew": 8,
+		"weapon_name_fa": "مواد آتش‌زا", "length": 16.0, "width": 4.8, "mast_h": 10.0,
+		"colors": {"hull": Color(0.55, 0.22, 0.12), "deck": Color(0.62, 0.30, 0.18), "sail": Color(0.85, 0.45, 0.20), "flag": Color(0.90, 0.20, 0.10)},
+	},
+	"rammer": {
+		"name_fa": "دژکوب", "hull_hp": 1500.0, "speed_kn": 7.5, "accuracy": 0.55,
+		"damage": 80.0, "reload": 8.0, "range": 110.0, "agility": 0.8, "crew": 20,
+		"weapon_name_fa": "قلاب و طناب", "length": 22.0, "width": 6.5, "mast_h": 14.0,
+		"colors": {"hull": Color(0.32, 0.22, 0.16), "deck": Color(0.50, 0.38, 0.26), "sail": Color(0.60, 0.48, 0.30), "flag": Color(0.15, 0.40, 0.30)},
+	},
+	"fugitive": {
+		"name_fa": "فراری", "hull_hp": 300.0, "speed_kn": 14.0, "accuracy": 0.55,
+		"damage": 15.0, "reload": 3.0, "range": 120.0, "agility": 1.4, "crew": 6,
+		"weapon_name_fa": "تیر و کمان", "length": 10.0, "width": 2.6, "mast_h": 5.0,
+		"colors": {"hull": Color(0.42, 0.25, 0.20), "deck": Color(0.55, 0.40, 0.28), "sail": Color(0.72, 0.32, 0.26), "flag": Color(0.15, 0.12, 0.12)},
+	},
 }
 const ENEMY_ORDER := ["fast_rowboat", "archer_boat", "heavy_pirate", "heavy_catapult", "fire_ship", "boarder_ship", "commander_ship"]
 
 const ENEMY_ROLE_ORDER := ["chaser", "sniper", "protector", "ambusher", "rammer", "fugitive"]
 
 const ENEMY_ROLES := {
-	"chaser": "fast_rowboat",
-	"sniper": "archer_boat",
-	"protector": "commander_ship",
-	"ambusher": "fire_ship",
-	"rammer": "boarder_ship",
-	"fugitive": "fast_rowboat",
+	"chaser": "chaser",
+	"sniper": "sniper",
+	"protector": "protector",
+	"ambusher": "ambusher",
+	"rammer": "rammer",
+	"fugitive": "fugitive",
 }
 
 static func enemy_role(enemy_key: String) -> String:

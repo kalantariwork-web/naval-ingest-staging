@@ -65,6 +65,54 @@ static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strengt
 	var hull := sim.hull_ratio()
 	var etype := _enemy_type(sim)
 	var retreating := sim.ai_retreating
+	# شش نقش تازه مرحلهٔ ۶
+	if etype in ["chaser", "sniper", "protector", "ambusher", "rammer", "fugitive"]:
+		var desired_role := 0.0
+		if etype == "ambusher" and dist > 180.0:
+			out["state"] = STATE_PATROL
+			desired_role = sim.heading
+		elif etype == "sniper":
+			if dist <= weapon_range * 0.6:
+				out["state"] = STATE_RETREAT
+				desired_role = atan2(-to_target.y, -to_target.x)
+			elif dist <= weapon_range:
+				out["state"] = STATE_ATTACK
+				desired_role = atan2(to_target.y, to_target.x)
+			else:
+				out["state"] = STATE_APPROACH
+				desired_role = atan2(to_target.y, to_target.x)
+		elif etype == "protector":
+			if dist <= 90.0:
+				out["state"] = STATE_DEFEND
+				desired_role = atan2(to_target.y, to_target.x) + deg_to_rad(90.0)
+			else:
+				out["state"] = STATE_APPROACH
+				desired_role = atan2(to_target.y, to_target.x)
+		elif etype == "rammer":
+			out["state"] = STATE_APPROACH if dist > weapon_range else STATE_ATTACK
+			desired_role = atan2(to_target.y, to_target.x)
+		elif etype == "fugitive":
+			if hull < RETREAT_ENTER_RATIO or sim.ai_retreating:
+				out["state"] = STATE_ESCAPE
+				out["retreating"] = true
+				desired_role = atan2(-to_target.y, -to_target.x)
+			elif dist <= weapon_range:
+				out["state"] = STATE_ATTACK
+				desired_role = atan2(to_target.y, to_target.x)
+			else:
+				out["state"] = STATE_PURSUIT
+				desired_role = atan2(to_target.y, to_target.x)
+		else:
+			if dist <= weapon_range:
+				out["state"] = STATE_ATTACK
+			else:
+				out["state"] = STATE_PURSUIT
+			desired_role = atan2(to_target.y, to_target.x)
+		var diff_role := wrapf(desired_role - sim.heading, -PI, PI)
+		out["turn"] = clampf(diff_role / deg_to_rad(20.0), -1.0, 1.0)
+		out["sail"] = true
+		out["row"] = WindModel.is_weak_wind(wind_strength) or retreating
+		return out
 	# اگر دشمن کشتی بسیار قوی‌تری ببیند، فرار می‌کند و نزدیک نمی‌شود.
 	var _sim_hull := float(sim.comp_max.get("hull", 0.0))
 	var _target_hull := float(target.comp_max.get("hull", 0.0)) if target != null else 0.0

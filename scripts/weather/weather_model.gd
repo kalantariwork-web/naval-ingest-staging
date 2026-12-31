@@ -74,6 +74,36 @@ func update(game_seconds: float) -> void:
 			if weather_key == "storm":
 				wind_strength = maxf(wind_strength, 0.85)
 
+func to_dict() -> Dictionary:
+	return {
+		"weather_key": weather_key,
+		"wind_dir": wind_dir,
+		"wind_strength": wind_strength,
+		"weather_changes": weather_changes,
+		"_wind_timer": _wind_timer,
+		"_weather_timer": _weather_timer,
+		"_strength_target": _strength_target,
+		"rng_seed": rng.seed,
+		"rng_state": rng.state,
+	}
+
+func from_dict(d: Dictionary) -> void:
+	weather_key = str(d.get("weather_key", weather_key))
+	wind_dir = float(d.get("wind_dir", wind_dir))
+	wind_strength = float(d.get("wind_strength", wind_strength))
+	weather_changes = int(d.get("weather_changes", weather_changes))
+	_wind_timer = float(d.get("_wind_timer", _wind_timer))
+	_weather_timer = float(d.get("_weather_timer", _weather_timer))
+	_strength_target = float(d.get("_strength_target", _strength_target))
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+	var seedv: int = int(d.get("rng_seed", 0))
+	if seedv != 0:
+		rng.seed = seedv
+	var statev: int = int(d.get("rng_state", 0))
+	if statev != 0:
+		rng.state = statev
+
 func warning() -> String:
 	if _weather_timer <= 30.0:
 		return "وضعیت آب‌وهوا به‌زودی تغییر می‌کند."

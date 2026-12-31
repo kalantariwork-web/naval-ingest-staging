@@ -304,6 +304,9 @@ func to_dict() -> Dictionary:
 		"elapsed_game_seconds": elapsed_game_seconds,
 		"rowing_game_seconds": rowing_game_seconds,
 		"storm_experienced": storm_experienced,
+		"waves": waves.duplicate(true),
+		"wave_index": wave_index,
+		"weather": weather.to_dict() if weather != null else {},
 		"between_waves": between_waves,
 		"wave_break_left": wave_break_left,
 		"supplies_loaded": supplies_loaded.duplicate(),
@@ -333,6 +336,14 @@ func from_dict(d: Dictionary, p_state: GameState, ship_id: String) -> void:
 	var _r := RandomNumberGenerator.new()
 	_r.randomize()
 	weather = WeatherModel.new(str(mission.get("weather", "clear")), deg_to_rad(float(mission.get("wind_dir_deg", 0.0))), _r)
+	var wd: Dictionary = d.get("weather", {})
+	if wd is Dictionary and not (wd as Dictionary).is_empty():
+		weather.from_dict(wd as Dictionary)
+	waves = (d.get("waves", GameData.mission_waves(mission_key)) as Array).duplicate(true)
+	if waves.is_empty():
+		waves = GameData.mission_waves(mission_key)
+	wave_index = int(d.get("wave_index", current_wave))
+	current_wave_index = wave_index
 	var ship: Dictionary = p_state.ships[ship_id]
 	player = ShipSim.create_player(str(ship["class"]), ship["components"], ship_id, float(ship.get("upgrade", 1.0)), ship.get("crew", {}))
 	var pd: Dictionary = d.get("player", {})

@@ -389,6 +389,14 @@ const WEATHERS := {
 	"storm": {"name_fa": "طوفانی", "accuracy_mult": 0.65, "speed_mult": 0.75},
 }
 const WEATHER_ORDER := ["clear", "cloudy", "fog", "storm"]
+const GRAPHICS_LEVEL_ORDER := ["very_low", "low", "normal", "high", "ultra"]
+const GRAPHICS_LEVELS := {
+	"very_low": {"name_fa": "خیلی کم", "texture_size": 512, "shadow_quality": 0, "shadow_distance": 20.0, "water_quality": 0, "reflections": false, "lighting": "low", "ao": "baked", "decals": 0, "particles": "low", "vfx": "low", "lod_bias": 0.5, "view_distance": 500.0, "render_scale": 0.5, "postprocess": "off"},
+	"low": {"name_fa": "کم", "texture_size": 512, "shadow_quality": 1, "shadow_distance": 40.0, "water_quality": 1, "reflections": false, "lighting": "medium", "ao": "baked", "decals": 0, "particles": "medium", "vfx": "medium", "lod_bias": 0.75, "view_distance": 900.0, "render_scale": 0.65, "postprocess": "low"},
+	"normal": {"name_fa": "معمولی", "texture_size": 1024, "shadow_quality": 2, "shadow_distance": 80.0, "water_quality": 2, "reflections": true, "lighting": "high", "ao": "baked", "decals": 4, "particles": "high", "vfx": "high", "lod_bias": 1.0, "view_distance": 1500.0, "render_scale": 0.85, "postprocess": "medium"},
+	"high": {"name_fa": "بالا", "texture_size": 2048, "shadow_quality": 3, "shadow_distance": 140.0, "water_quality": 3, "reflections": true, "lighting": "high", "ao": "baked", "decals": 8, "particles": "high", "vfx": "high", "lod_bias": 1.15, "view_distance": 2200.0, "render_scale": 1.0, "postprocess": "high"},
+	"ultra": {"name_fa": "خیلی بالا", "texture_size": 2048, "shadow_quality": 4, "shadow_distance": 220.0, "water_quality": 4, "reflections": true, "lighting": "ultra", "ao": "baked", "decals": 12, "particles": "ultra", "vfx": "ultra", "lod_bias": 1.35, "view_distance": 3200.0, "render_scale": 1.0, "postprocess": "ultra"},
+}
 
 const CAMERA_MODES := {
 	"travel": {"distance": 28.0, "height": 16.0, "side": 5.0, "ahead": 14.0, "distance_per_length": 0.72, "height_per_length": 0.52, "side_per_length": 0.12, "ahead_per_length": 0.65, "fov": 66.0},

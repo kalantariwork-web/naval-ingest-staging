@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqcgik2tedqrr"
-path.s3tc="res://.godot/imported/icon_glass.png-b4f66a5e7046f239086d620d87e1654a.s3tc.ctex"
-path.etc2="res://.godot/imported/icon_glass.png-b4f66a5e7046f239086d620d87e1654a.etc2.ctex"
+path="res://.godot/imported/icon_glass.png-b4f66a5e7046f239086d620d87e1654a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/ui/icon_glass.png"
-dest_files=["res://.godot/imported/icon_glass.png-b4f66a5e7046f239086d620d87e1654a.s3tc.ctex", "res://.godot/imported/icon_glass.png-b4f66a5e7046f239086d620d87e1654a.etc2.ctex"]
+dest_files=["res://.godot/imported/icon_glass.png-b4f66a5e7046f239086d620d87e1654a.ctex"]
 
 [params]
 

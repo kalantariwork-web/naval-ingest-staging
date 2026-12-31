@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ch1ls1sujxkpg"
-path.s3tc="res://.godot/imported/ship_ballista.png-6bf3407e6261f6a3e848274d9f0c9c7f.s3tc.ctex"
-path.etc2="res://.godot/imported/ship_ballista.png-6bf3407e6261f6a3e848274d9f0c9c7f.etc2.ctex"
+path="res://.godot/imported/ship_ballista.png-6bf3407e6261f6a3e848274d9f0c9c7f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/ui/ships/ship_ballista.png"
-dest_files=["res://.godot/imported/ship_ballista.png-6bf3407e6261f6a3e848274d9f0c9c7f.s3tc.ctex", "res://.godot/imported/ship_ballista.png-6bf3407e6261f6a3e848274d9f0c9c7f.etc2.ctex"]
+dest_files=["res://.godot/imported/ship_ballista.png-6bf3407e6261f6a3e848274d9f0c9c7f.ctex"]
 
 [params]
 

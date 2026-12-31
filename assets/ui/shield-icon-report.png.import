@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dowuaa1irh4f8"
-path.s3tc="res://.godot/imported/shield-icon-report.png-aeed7ca2b89eb09865764bf955c45bc4.s3tc.ctex"
-path.etc2="res://.godot/imported/shield-icon-report.png-aeed7ca2b89eb09865764bf955c45bc4.etc2.ctex"
+path="res://.godot/imported/shield-icon-report.png-aeed7ca2b89eb09865764bf955c45bc4.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/ui/shield-icon-report.png"
-dest_files=["res://.godot/imported/shield-icon-report.png-aeed7ca2b89eb09865764bf955c45bc4.s3tc.ctex", "res://.godot/imported/shield-icon-report.png-aeed7ca2b89eb09865764bf955c45bc4.etc2.ctex"]
+dest_files=["res://.godot/imported/shield-icon-report.png-aeed7ca2b89eb09865764bf955c45bc4.ctex"]
 
 [params]
 

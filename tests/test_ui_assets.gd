@@ -47,6 +47,22 @@ func test_no_travel_time_text_in_port_ui() -> void:
 			stack.append(c)
 	check(not bad, "no travel time text in port UI")
 
+func test_icons_load_without_mipmaps() -> void:
+	var pngs := [
+		"res://assets/ui/icon_gold.png",
+		"res://assets/ui/ships/ship_steamboat.png",
+	]
+	for p in pngs:
+		var tex := load(p) as Texture2D
+		check(tex != null, "icon loads: " + p)
+		if tex == null:
+			continue
+		var img := tex.get_image()
+		check(img != null, "icon image: " + p)
+		if img == null:
+			continue
+		check(img.get_mipmap_count() == 0, "no mipmaps: " + p)
+
 func test_resource_icon_stable() -> void:
 	var a = ResourceIcons.chip("coin", 5)
 	var b = ResourceIcons.chip("coin", 99)

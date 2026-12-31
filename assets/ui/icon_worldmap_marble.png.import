@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgf034o7vf5iu"
-path.s3tc="res://.godot/imported/icon_worldmap_marble.png-cfa02224da3a4c0da954524c415cf323.s3tc.ctex"
-path.etc2="res://.godot/imported/icon_worldmap_marble.png-cfa02224da3a4c0da954524c415cf323.etc2.ctex"
+path="res://.godot/imported/icon_worldmap_marble.png-cfa02224da3a4c0da954524c415cf323.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/ui/icon_worldmap_marble.png"
-dest_files=["res://.godot/imported/icon_worldmap_marble.png-cfa02224da3a4c0da954524c415cf323.s3tc.ctex", "res://.godot/imported/icon_worldmap_marble.png-cfa02224da3a4c0da954524c415cf323.etc2.ctex"]
+dest_files=["res://.godot/imported/icon_worldmap_marble.png-cfa02224da3a4c0da954524c415cf323.ctex"]
 
 [params]
 

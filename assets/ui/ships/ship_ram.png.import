@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0lp6k6kyriv5"
-path.s3tc="res://.godot/imported/ship_ram.png-dfcd4df4d1f2b17d744b6e653c93378e.s3tc.ctex"
-path.etc2="res://.godot/imported/ship_ram.png-dfcd4df4d1f2b17d744b6e653c93378e.etc2.ctex"
+path="res://.godot/imported/ship_ram.png-dfcd4df4d1f2b17d744b6e653c93378e.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/ui/ships/ship_ram.png"
-dest_files=["res://.godot/imported/ship_ram.png-dfcd4df4d1f2b17d744b6e653c93378e.s3tc.ctex", "res://.godot/imported/ship_ram.png-dfcd4df4d1f2b17d744b6e653c93378e.etc2.ctex"]
+dest_files=["res://.godot/imported/ship_ram.png-dfcd4df4d1f2b17d744b6e653c93378e.ctex"]
 
 [params]
 

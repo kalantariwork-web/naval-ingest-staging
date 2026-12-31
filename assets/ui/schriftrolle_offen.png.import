@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c05shjw3erlg2"
-path.s3tc="res://.godot/imported/schriftrolle_offen.png-9e81594396e987e4b93858bd8e8e986d.s3tc.ctex"
-path.etc2="res://.godot/imported/schriftrolle_offen.png-9e81594396e987e4b93858bd8e8e986d.etc2.ctex"
+path="res://.godot/imported/schriftrolle_offen.png-9e81594396e987e4b93858bd8e8e986d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/ui/schriftrolle_offen.png"
-dest_files=["res://.godot/imported/schriftrolle_offen.png-9e81594396e987e4b93858bd8e8e986d.s3tc.ctex", "res://.godot/imported/schriftrolle_offen.png-9e81594396e987e4b93858bd8e8e986d.etc2.ctex"]
+dest_files=["res://.godot/imported/schriftrolle_offen.png-9e81594396e987e4b93858bd8e8e986d.ctex"]
 
 [params]
 

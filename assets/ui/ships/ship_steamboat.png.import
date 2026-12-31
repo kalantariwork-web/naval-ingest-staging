@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhe1irwi1yaji"
-path.s3tc="res://.godot/imported/ship_steamboat.png-3a1265277b8d64c629ac849f82a6f1ed.s3tc.ctex"
-path.etc2="res://.godot/imported/ship_steamboat.png-3a1265277b8d64c629ac849f82a6f1ed.etc2.ctex"
+path="res://.godot/imported/ship_steamboat.png-3a1265277b8d64c629ac849f82a6f1ed.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/ui/ships/ship_steamboat.png"
-dest_files=["res://.godot/imported/ship_steamboat.png-3a1265277b8d64c629ac849f82a6f1ed.s3tc.ctex", "res://.godot/imported/ship_steamboat.png-3a1265277b8d64c629ac849f82a6f1ed.etc2.ctex"]
+dest_files=["res://.godot/imported/ship_steamboat.png-3a1265277b8d64c629ac849f82a6f1ed.ctex"]
 
 [params]
 

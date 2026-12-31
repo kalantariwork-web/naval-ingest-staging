@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lrd3lw0ya4cs"
-path.s3tc="res://.godot/imported/ship_catapult.png-82a5331e9be31b9e8fd8b6152f7f35ad.s3tc.ctex"
-path.etc2="res://.godot/imported/ship_catapult.png-82a5331e9be31b9e8fd8b6152f7f35ad.etc2.ctex"
+path="res://.godot/imported/ship_catapult.png-82a5331e9be31b9e8fd8b6152f7f35ad.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/ui/ships/ship_catapult.png"
-dest_files=["res://.godot/imported/ship_catapult.png-82a5331e9be31b9e8fd8b6152f7f35ad.s3tc.ctex", "res://.godot/imported/ship_catapult.png-82a5331e9be31b9e8fd8b6152f7f35ad.etc2.ctex"]
+dest_files=["res://.godot/imported/ship_catapult.png-82a5331e9be31b9e8fd8b6152f7f35ad.ctex"]
 
 [params]
 

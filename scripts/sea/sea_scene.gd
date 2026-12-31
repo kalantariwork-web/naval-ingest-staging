@@ -44,7 +44,7 @@ var _lightning_timer := 0.0
 var _lightning_flash := 0.0
 var _wake_timer := 0.0
 var _balloon_visuals: Array = []
-var _quality: QualitySettings = null
+var _quality: QualityManager = null
 var _last_quality_level: int = -1
 var _perf_timer := 0.0
 var _perf_fps := 0.0
@@ -106,7 +106,7 @@ func _build_environment() -> void:
 	fill.shadow_enabled = false
 	add_child(fill)
 	# اعمال سطح کیفیت ذخیره‌شده (سایه، نور، مه، AA)
-	_quality = QualitySettings.new()
+	_quality = QualityManager.new()
 	_quality.apply_to_environment(env, _sun)
 	_quality.apply_to_viewport(get_viewport())
 	_last_quality_level = _quality.level
@@ -114,21 +114,23 @@ func _build_water() -> void:
 	var water := WaterPlane.create(session.weather.weather_key, session.weather.wind_strength, 3200.0)
 	_water_mat = water.material_override as ShaderMaterial
 	if _quality == null:
-		_quality = QualitySettings.new()
+		_quality = QualityManager.new()
 	_quality.apply_water(_water_mat)
 	add_child(water)
 
 
-func apply_quality() -> void:
+func apply_quality(q = null) -> void:
+	if q != null:
+		_quality = q
 	if _quality == null:
-		_quality = QualitySettings.new()
-	_quality.load_settings()
+		_quality = QualityManager.new()
+		_quality.load_settings()
 	if _env != null and _env.environment != null:
 		_quality.apply_to_environment(_env.environment, _sun)
 	_quality.apply_to_viewport(get_viewport())
 	if _water_mat != null:
 		_quality.apply_water(_water_mat)
-	_last_quality_level = _quality.level
+	_last_quality_level = _quality.current_level
 func _build_route() -> void:
 	var m_stone := MeshKit.material(Color(0.50, 0.49, 0.45), 0.95)
 	var m_stone_dark := MeshKit.material(Color(0.36, 0.35, 0.33), 0.95)

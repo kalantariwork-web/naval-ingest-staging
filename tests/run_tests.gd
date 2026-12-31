@@ -40,6 +40,7 @@ const SUITES := [
 	preload("res://tests/test_voyage_resume.gd"),
 	preload("res://tests/test_weather_warning_hud.gd"),
 	preload("res://tests/test_graphics_quality.gd"),
+	preload("res://tests/test_quality_apply.gd"),
 	preload("res://tests/test_audio_quiet.gd"),
 	preload("res://tests/test_mission_waves.gd"),
 	preload("res://tests/test_captain_level.gd"),

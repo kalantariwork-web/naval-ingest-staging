@@ -8,6 +8,7 @@ var _time := 0.0
 var _camera: Camera3D = null
 var _water_mat: ShaderMaterial = null
 var _env: Environment = null
+var _quality: QualityManager = null
 var _sun: DirectionalLight3D = null
 var _audio = null
 
@@ -58,7 +59,7 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	add_child(sun)
 	_env = env
-	var _q := QualitySettings.new()
+	var _q := QualityManager.new()
 	_q.apply_to_environment(env, sun)
 	_q.apply_to_viewport(get_viewport())
 
@@ -139,11 +140,14 @@ func _build_camera() -> void:
 	_camera.current = true
 
 
-func apply_quality() -> void:
-	var q := QualitySettings.new()
-	q.load_settings()
+func apply_quality(q = null) -> void:
+	if q != null:
+		_quality = q
+	if _quality == null:
+		_quality = QualityManager.new()
+		_quality.load_settings()
 	if _env != null and _sun != null:
-		q.apply_to_environment(_env, _sun)
-	q.apply_to_viewport(get_viewport())
+		_quality.apply_to_environment(_env, _sun)
+	_quality.apply_to_viewport(get_viewport())
 	if _water_mat != null:
-		q.apply_water(_water_mat)
+		_quality.apply_water(_water_mat)

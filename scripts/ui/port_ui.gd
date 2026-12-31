@@ -535,15 +535,29 @@ func _build_missions_panel() -> Control:
 	var p := UiKit.panel()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.size_flags_stretch_ratio = 1.0
+	var fabric := load("res://assets/textures/harbor/fabric_a_color.jpg")
+	if fabric != null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = fabric
+		sb.texture_margin_left = 4
+		sb.texture_margin_top = 4
+		sb.texture_margin_right = 4
+		sb.texture_margin_bottom = 4
+		p.add_theme_stylebox_override("panel", sb)
 	var parchment := load("res://assets/ui/schriftrolle_offen.png")
 	if parchment != null:
-		var sb := StyleBoxTexture.new()
-		sb.texture = parchment
-		sb.texture_margin_left = 16
-		sb.texture_margin_top = 16
-		sb.texture_margin_right = 16
-		sb.texture_margin_bottom = 16
-		p.add_theme_stylebox_override("panel", sb)
+		var badge := TextureRect.new()
+		badge.texture = parchment
+		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		badge.custom_minimum_size = Vector2(64, 64)
+		badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		badge.offset_left = -72
+		badge.offset_top = 8
+		badge.offset_right = -8
+		badge.offset_bottom = 72
+		badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		p.add_child(badge)
 	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var v := UiKit.vbox(6)
 	p.add_child(v)

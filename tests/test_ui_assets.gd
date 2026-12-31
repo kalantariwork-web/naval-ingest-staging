@@ -63,6 +63,27 @@ func test_icons_load_without_mipmaps() -> void:
 			continue
 		check(img.get_mipmap_count() == 0, "no mipmaps: " + p)
 
+func test_real_icon_sizes() -> void:
+	var expected := {
+		"res://assets/ui/icon_gold.png": Vector2i(68, 76),
+		"res://assets/ui/icon_sulfur.png": Vector2i(100, 76),
+		"res://assets/ui/icon_glass.png": Vector2i(100, 100),
+		"res://assets/ui/icon_wood_15x19.png": Vector2i(76, 60),
+		"res://assets/ui/icon_worldmap_marble.png": Vector2i(96, 80),
+		"res://assets/ui/schriftrolle_offen.png": Vector2i(63, 72),
+		"res://assets/ui/shield-icon1.png": Vector2i(64, 64),
+		"res://assets/ui/shield-icon2.png": Vector2i(64, 64),
+		"res://assets/ui/shield-icon3.png": Vector2i(64, 64),
+		"res://assets/ui/shield-icon-report.png": Vector2i(64, 64),
+		"res://assets/ui/y40_bombardier_faceright.png": Vector2i(160, 160),
+	}
+	for p in expected:
+		var tex := load(p) as Texture2D
+		check(tex != null, "icon loads: " + p)
+		if tex == null:
+			continue
+		check(tex.get_width() == expected[p].x and tex.get_height() == expected[p].y, "real icon size: " + p)
+
 func test_resource_icon_stable() -> void:
 	var a = ResourceIcons.chip("coin", 5)
 	var b = ResourceIcons.chip("coin", 99)

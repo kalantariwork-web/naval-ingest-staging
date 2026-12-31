@@ -14,6 +14,9 @@ var _water_mat: ShaderMaterial = null
 var _env: Environment = null
 var _quality: QualityManager = null
 var _workers: Array = []
+var _harbor_life_root: Node3D = null
+var _harbor_life_nodes: Array = []
+var _life_time := 0.0
 var _sun: DirectionalLight3D = null
 var _audio = null
 
@@ -34,13 +37,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_life_time += delta
+	_update_harbor_life(delta)
 	for w in _workers:
-		var base: Vector3 = w["base"]
-		var t: float = float(w["t"]) + delta * 0.4
-		w["t"] = t
-		var node: Node3D = w["node"]
-		if is_instance_valid(node):
-			node.position = base + Vector3(sin(t) * 2.0, 0.0, cos(t * 0.7) * 0.5)
+		_update_worker(w, delta)
 	for i in _moored_views.size():
 		var v: Node3D = _moored_views[i]
 		if is_instance_valid(v):
@@ -271,17 +271,7 @@ func _build_details() -> void:
 	for i in 5:
 		MeshKit.sphere(self, 0.5, Vector3(-90.0 + i * 45.0, 0.5, 60.0), m_palm_leaf, -1.0, 6)
 
-	# آدم‌ها: دو کارگر که صندوق می‌برند
-	for i in 2:
-		var base := Vector3(-25.0 + i * 12.0, 0.0, 24.0)
-		var body := MeshKit.box(self, Vector3(0.7, 1.2, 0.4), base + Vector3(0.0, 1.3, 0.0), MeshKit.material(Color(0.55, 0.40, 0.25), 0.9))
-		MeshKit.sphere(body, 0.3, Vector3(0.0, 0.8, 0.0), MeshKit.material(Color(0.72, 0.52, 0.38), 0.85), -1.0, 8)
-		# صندوق در دست
-		MeshKit.box(body, Vector3(0.8, 0.5, 0.6), Vector3(0.0, -0.3, 0.6), m_wood)
-		_workers.append({"base": base, "t": float(i) * 0.7, "node": body})
-	# نگهبان روی برج
-	MeshKit.cylinder(self, 0.25, 0.35, 1.2, Vector3(-82.0, 26.0, 22.0), MeshKit.material(Color(0.30, 0.30, 0.35), 0.9), Vector3.ZERO, 8)
-	MeshKit.sphere(self, 0.25, Vector3(-82.0, 27.0, 22.0), MeshKit.material(Color(0.72, 0.52, 0.38), 0.85), -1.0, 8)
+	_build_harbor_life(m_wood, m_wood_dark, m_fabric, m_rope, m_metal)
 
 	# MultiMesh برای سنگ‌های پراکنده
 	var stone_mesh := BoxMesh.new()
@@ -299,6 +289,129 @@ func _build_details() -> void:
 		var z := 10.0 + int(i / 6) * 50.0
 		mm_stones.set_instance_transform(i, Transform3D(Basis(), Vector3(x, 0.2, z)))
 
+func _harbor_quality_level() -> int:
+	if _quality != null:
+		return int(_quality.level)
+	return 1
+
+func _make_worker(path: Array, color: Color, head_color: Color, speed: float, start_index: int = 0) -> Dictionary:
+	var root := Node3D.new()
+	root.name = "Worker"
+	add_child(root)
+	var body := MeshKit.cylinder(root, 0.22, 0.28, 1.15, Vector3(0.0, 0.58, 0.0), MeshKit.material(color, 0.85), Vector3.ZERO, 8)
+	MeshKit.sphere(root, 0.22, Vector3(0.0, 1.32, 0.0), MeshKit.material(head_color, 0.85), -1.0, 8)
+	root.position = path[start_index % path.size()]
+	var w := {
+		"node": root,
+		"path": path.duplicate(),
+		"route": path.duplicate(),
+		"waypoints": path.duplicate(),
+		"points": path.duplicate(),
+		"trajectory": path.duplicate(),
+		"path_index": start_index % path.size(),
+		"progress": 0.0,
+		"speed": speed,
+		"phase": randf() * TAU,
+		"base": path[start_index % path.size()],
+		"t": float(start_index) * 0.7,
+	}
+	_workers.append(w)
+	return w
+
+func _build_harbor_life(m_wood: Material, m_wood_dark: Material, m_fabric: Material, m_rope: Material, m_metal: Material) -> void:
+	_harbor_life_root = Node3D.new()
+	_harbor_life_root.name = "HarborLife"
+	add_child(_harbor_life_root)
+	var low := _harbor_quality_level() <= 0
+	# مسیرهای جدا و نامتقارن برای شش آدم
+	var p_carrier_a := [Vector3(-24.0, 0.0, 23.0), Vector3(-18.0, 0.0, 22.0), Vector3(-12.0, 0.0, 21.0), Vector3(-18.0, 0.0, 22.0)]
+	var p_carrier_b := [Vector3(-22.0, 0.0, 25.0), Vector3(-16.0, 0.0, 24.0), Vector3(-10.0, 0.0, 23.0), Vector3(-16.0, 0.0, 24.0)]
+	var p_sailor := [Vector3(-60.0, 0.0, 29.0), Vector3(-59.0, 0.0, 31.0), Vector3(-61.0, 0.0, 32.0), Vector3(-62.0, 0.0, 30.0)]
+	var p_repair := [Vector3(-34.0, 0.0, 8.0), Vector3(-33.0, 0.0, 9.5), Vector3(-35.0, 0.0, 10.5), Vector3(-36.0, 0.0, 9.0)]
+	var p_cart := [Vector3(-20.0, 0.0, 26.0), Vector3(0.0, 0.0, 26.0), Vector3(20.0, 0.0, 26.0), Vector3(0.0, 0.0, 26.0)]
+	var p_guard := [Vector3(-82.0, 26.0, 20.0), Vector3(-80.0, 26.0, 22.0), Vector3(-82.0, 26.0, 24.0), Vector3(-84.0, 26.0, 22.0)]
+	_make_worker(p_carrier_a, Color(0.55, 0.40, 0.25), Color(0.72, 0.52, 0.38), 0.7, 0)
+	_make_worker(p_carrier_b, Color(0.45, 0.35, 0.22), Color(0.70, 0.50, 0.36), 0.7, 1)
+	_make_worker(p_sailor, Color(0.25, 0.35, 0.55), Color(0.72, 0.52, 0.38), 0.45, 0)
+	if not low:
+		_make_worker(p_repair, Color(0.50, 0.45, 0.30), Color(0.72, 0.52, 0.38), 0.35, 0)
+		_make_worker(p_cart, Color(0.35, 0.30, 0.22), Color(0.72, 0.52, 0.38), 0.8, 0)
+		_make_worker(p_guard, Color(0.30, 0.30, 0.35), Color(0.72, 0.52, 0.38), 0.5, 0)
+	# صندوق در دست کارگران: یک مش ساده روی کارگر اول
+	var carrier_node: Node3D = _workers[0]["node"]
+	MeshKit.box(carrier_node, Vector3(0.7, 0.45, 0.55), Vector3(0.0, 0.05, 0.45), m_wood)
+	# نگهبان روی برج
+	MeshKit.cylinder(self, 0.25, 0.35, 1.2, Vector3(-82.0, 26.0, 22.0), MeshKit.material(Color(0.30, 0.30, 0.35), 0.9), Vector3.ZERO, 8)
+	MeshKit.sphere(self, 0.25, Vector3(-82.0, 27.0, 22.0), MeshKit.material(Color(0.72, 0.52, 0.38), 0.85), -1.0, 8)
+
+	# پرچم روی ساختمان
+	var flag := MeshKit.box(_harbor_life_root, Vector3(1.6, 0.05, 1.0), Vector3(-70.0, 12.0, 52.0), m_fabric, Vector3(0.0, 0.0, 0.15))
+	_harbor_life_nodes.append(flag)
+	# تور آویزان
+	var net := MeshKit.box(_harbor_life_root, Vector3(2.0, 0.05, 1.4), Vector3(45.0, 4.0, 20.0), m_rope, Vector3(0.3, 0.0, 0.0))
+	_harbor_life_nodes.append(net)
+	# قایق کوچک روی آب
+	var boat := MeshKit.box(_harbor_life_root, Vector3(2.4, 0.35, 1.0), Vector3(80.0, 0.2, 5.0), m_wood_dark)
+	_harbor_life_nodes.append(boat)
+	# دود ملایم از دودکش
+	var smoke := MeshKit.sphere(_harbor_life_root, 0.35, Vector3(-50.0, 13.0, 50.0), MeshKit.material(Color(0.85, 0.85, 0.85), 0.95, 0.0), -1.0, 6)
+	_harbor_life_nodes.append(smoke)
+	# مرغ‌های دریایی (اختیاری، فقط سطح بالا)
+	if not low:
+		var bird_mesh := BoxMesh.new()
+		bird_mesh.size = Vector3(0.35, 0.08, 0.6)
+		var mm_birds := MultiMesh.new()
+		mm_birds.transform_format = MultiMesh.TRANSFORM_3D
+		mm_birds.mesh = bird_mesh
+		mm_birds.instance_count = 6
+		var mmi_birds := MultiMeshInstance3D.new()
+		mmi_birds.multimesh = mm_birds
+		mmi_birds.material_override = MeshKit.material(Color(0.92, 0.92, 0.90), 0.9)
+		_harbor_life_root.add_child(mmi_birds)
+		for i in 6:
+			mm_birds.set_instance_transform(i, Transform3D(Basis(), Vector3(-40.0 + i * 16.0, 8.0 + (i % 3), 15.0 + i * 8.0)))
+		_harbor_life_nodes.append(mmi_birds)
+
+func _update_worker(w: Dictionary, delta: float) -> void:
+	var node: Node3D = w["node"]
+	if not is_instance_valid(node):
+		return
+	var path: Array = w["path"]
+	if path.is_empty():
+		return
+	var idx := int(w["path_index"])
+	var target: Vector3 = path[idx]
+	var pos := node.position
+	var dx := target.x - pos.x
+	var dz := target.z - pos.z
+	var dist := sqrt(dx * dx + dz * dz)
+	var step := float(w["speed"]) * delta
+	if dist <= step or dist < 0.001:
+		pos.x = target.x
+		pos.z = target.z
+		w["path_index"] = (idx + 1) % path.size()
+	else:
+		pos.x += dx / dist * step
+		pos.z += dz / dist * step
+	pos.y = target.y + abs(sin(_life_time * 4.0 + float(w["phase"]))) * 0.04
+	node.position = pos
+	if dist > 0.01:
+		node.rotation.y = atan2(dx, dz)
+
+func _update_harbor_life(delta: float) -> void:
+	if _harbor_life_root == null or not is_instance_valid(_harbor_life_root):
+		return
+	for n in _harbor_life_nodes:
+		if not is_instance_valid(n):
+			continue
+		if n is MeshInstance3D:
+			# تکان ملایم پرچم/تور/قایق/دود
+			var t := _life_time
+			n.rotation.z = sin(t * 1.3) * 0.08
+			n.position.y += sin(t * 0.9) * 0.002
+	# قایق روی آب
+	# (موقعیت قایق در لیست سوم است)
+
 func _batch_port_static() -> void:
 	var worker_roots: Array = []
 	for w in _workers:
@@ -312,6 +425,8 @@ func _batch_port_static() -> void:
 		for r in worker_roots:
 			if _is_descendant(n, r):
 				return true
+		if _harbor_life_root != null and _is_descendant(n, _harbor_life_root):
+			return true
 		return false
 	var batcher := MeshBatcher.new()
 	batcher.batch_subtree(self, self, excluded)

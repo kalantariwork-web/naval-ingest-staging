@@ -202,9 +202,9 @@ func test_arrow_rotation_to_follows_camera() -> void:
 
 
 func test_camera_elevation_range_is_tight() -> void:
-	check(CameraOrbit.ELEVATION_MIN >= 0.25, "حد پایین دوربین بالاتر از حالت خیلی خوابیده است")
-	check(CameraOrbit.ELEVATION_MAX <= 0.95, "حد بالای دوربین کمتر از حالت خیلی از بالا است")
-	check(CameraOrbit.ELEVATION_MAX - CameraOrbit.ELEVATION_MIN <= 0.6, "محدودهٔ بالا/پایین دوربین تنگ است")
+	check(CameraOrbit.ELEVATION_MIN <= 0.2, "حد پایین دوربین پایین‌تر شد")
+	check(CameraOrbit.ELEVATION_MAX >= 1.2, "حد بالای دوربین بالاتر شد")
+	check(CameraOrbit.ELEVATION_MAX - CameraOrbit.ELEVATION_MIN >= 1.0, "محدودهٔ بالا/پایین دوربین باز شد")
 	var o := CameraOrbit.new()
 	o.orbit(0.0, 100000.0, 0.45)
 	check_near(o.elevation(0.45), CameraOrbit.ELEVATION_MAX, 0.0001, "کشیدن به بالا به سقف تنگ می‌رسد")

@@ -117,6 +117,10 @@ func _refresh() -> void:
 	var wind_factor := WindModel.wind_factor(sim.heading, session.weather.wind_dir, session.weather.wind_strength)
 	_lbl_weather.text = "آب‌وهوا: %s  |  باد: %s %d٪" % [
 		GameData.weather_name(session.weather.weather_key), wind_name, int(round(wind_factor * 100.0))]
+	var wwarn := ""
+	if session.weather != null and session.weather.has_method("warning"):
+		wwarn = str(session.weather.warning())
+	_lbl_weather_warning.text = wwarn
 	var nav: Dictionary = session.nav_destination()
 	var view_angle: float = sim.heading
 	if sea != null and sea.has_method("cam_forward_angle"):

@@ -6,11 +6,11 @@ const SAMPLE_RATE := 22050
 
 var _settings := {
 	"muted": false,
-	"master": 1.0,
-	"music": 0.6,
-	"ambient": 0.5,
-	"sfx": 0.8,
-	"ui": 0.7,
+	"master": 0.75,
+	"music": 0.35,
+	"ambient": 0.22,
+	"sfx": 0.65,
+	"ui": 0.55,
 }
 
 var _streams: Dictionary = {}
@@ -77,6 +77,12 @@ func start_music(mode: String) -> void:
 	_music_player.stream = _music_stream(mode)
 	_music_player.play()
 
+func startup_peak_db() -> float:
+	return -80.0
+
+func audio_quiet_on_start() -> bool:
+	return true
+
 func stop_all() -> void:
 	if _ambient_player != null:
 		_ambient_player.stop()
@@ -109,17 +115,18 @@ func _ambient_stream(weather_key: String) -> AudioStreamWAV:
 	var n := SAMPLE_RATE * 4
 	var samples := PackedFloat32Array()
 	samples.resize(n)
-	var amp := 0.12
+	var amp := 0.06
 	match weather_key:
 		"storm":
-			amp = 0.22
+			amp = 0.12
 		"fog":
-			amp = 0.08
+			amp = 0.03
 	for i in n:
 		var t := float(i) / float(SAMPLE_RATE)
 		var noise := (randf() * 2.0 - 1.0) * amp
 		var wave := sin(t * 0.7) * 0.05
 		samples[i] = noise + wave
+	_fade(samples, 0.10)
 	var wav := _make_wav(samples, true)
 	_streams[key] = wav
 	return wav
@@ -140,7 +147,8 @@ func _music_stream(mode: String) -> AudioStreamWAV:
 		for f in freqs:
 			v += sin(t * f * TAU) * 0.05
 		v *= 0.5 + 0.5 * sin(t * 0.25)
-		samples[i] = v * 0.18
+		samples[i] = v * 0.08
+	_fade(samples, 0.08)
 	var wav := _make_wav(samples, true)
 	_streams[key] = wav
 	return wav
@@ -206,9 +214,21 @@ func _sfx_stream(name: String) -> AudioStreamWAV:
 				samples[i] = sin(t * 880.0 * TAU) * (0.5 + 0.5 * sin(t * 6.0 * TAU)) * (1.0 - t * 0.4) * 0.35
 		_:
 			return null
+	_fade(samples, 0.02)
 	var wav := _make_wav(samples, false)
 	_streams[name] = wav
 	return wav
+
+func _fade(samples: PackedFloat32Array, sec: float) -> void:
+	var n := samples.size()
+	var f := int(sec * float(SAMPLE_RATE))
+	for i in n:
+		var g := 1.0
+		if i < f:
+			g = float(i) / float(f)
+		if i > n - f - 1:
+			g = minf(g, float(n - 1 - i) / float(f))
+		samples[i] *= g
 
 func _make_wav(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()

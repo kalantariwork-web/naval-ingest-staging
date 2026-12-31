@@ -390,6 +390,14 @@ const WEATHERS := {
 }
 const WEATHER_ORDER := ["clear", "cloudy", "fog", "storm"]
 
+const CAMERA_MODES := {
+	"travel": {"distance": 28.0, "height": 16.0, "side": 5.0, "ahead": 14.0, "distance_per_length": 0.72, "height_per_length": 0.52, "side_per_length": 0.12, "ahead_per_length": 0.65, "fov": 66.0},
+	"combat": {"distance": 34.0, "height": 18.0, "side": 6.0, "ahead": 16.0, "distance_per_length": 0.78, "height_per_length": 0.56, "side_per_length": 0.14, "ahead_per_length": 0.70, "fov": 72.0},
+	"aerial": {"distance": 42.0, "height": 30.0, "side": 0.0, "ahead": 18.0, "distance_per_length": 0.85, "height_per_length": 0.62, "side_per_length": 0.0, "ahead_per_length": 0.75, "fov": 74.0},
+}
+const CAMERA_ORBIT_MIN := 0.12
+const CAMERA_ORBIT_MAX := 1.48
+
 const ENVIRONMENTS := {
 	"clear": {"name_fa": "آفتابی", "vision_mult": 1.00, "accuracy_mult": 1.00, "wave_height_mult": 1.00, "passage_width_mult": 1.00},
 	"cloudy": {"name_fa": "ابری", "vision_mult": 0.90, "accuracy_mult": 0.85, "wave_height_mult": 1.05, "passage_width_mult": 1.00},

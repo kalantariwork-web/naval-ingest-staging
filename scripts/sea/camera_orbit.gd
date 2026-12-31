@@ -8,8 +8,8 @@ const YAW_SENSITIVITY := 0.006
 const PITCH_SENSITIVITY := 0.004
 ## محدودهٔ مجاز زاویهٔ ارتفاع دوربین نسبت به افق (رادیان): حدود ۱۸ تا ۴۹ درجه.
 ## این محدوده تنگ است تا کشتی همیشه داخل قاب دوربین بماند.
-const ELEVATION_MIN := 0.32
-const ELEVATION_MAX := 0.85
+const ELEVATION_MIN := 0.12
+const ELEVATION_MAX := 1.48
 
 var yaw_offset := 0.0
 var pitch_offset := 0.0

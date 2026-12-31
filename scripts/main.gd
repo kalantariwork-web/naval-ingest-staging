@@ -15,6 +15,7 @@ var _voyage_ship_id := ""
 var _in_port := true
 # گزارش نهایی سفر که به‌محض پایان سفر محاسبه می‌شود تا HUD پاداش‌ها را نشان دهد.
 var _pending_report: Dictionary = {}
+var _autosave_timer := 0.0
 
 
 func _ready() -> void:
@@ -24,13 +25,18 @@ func _ready() -> void:
 	if state == null:
 		state = GameState.new_game()
 	print("[Naval] وضعیت بازی آماده است. بازیکن: %s | بندر: %s" % [str(state.player.get("id", "")), state.harbor.id])
-	_show_port({})
+	if _has_resumable_voyage():
+		_resume_voyage()
+	else:
+		_show_port({})
+	_autosave_timer = 0.0
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		# فقط در بندر ذخیره می‌شود؛ سفر نیمه‌کاره ذخیره نمی‌شود تا آذوقه بارگیری‌شده هدر نرود.
-		if _in_port and state != null:
+		if state != null:
+			if not _in_port and _world != null and ("session" in _world) and _world.session != null:
+				state.voyage = _world.session.to_dict()
 			SaveManager.save_state(state)
 
 
@@ -44,6 +50,39 @@ func _clear_stage() -> void:
 		_ui.queue_free()
 		_ui = null
 
+
+func _has_resumable_voyage() -> bool:
+	if state == null or str(state.current_mission_id) == "" or not (state.voyage is Dictionary) or (state.voyage as Dictionary).is_empty():
+		return false
+	return state.ships.has(state.active_ship_id)
+
+func _resume_voyage() -> void:
+	_voyage_mission_id = str(state.current_mission_id)
+	_voyage_ship_id = str(state.active_ship_id)
+	_pending_report = {}
+	_clear_stage()
+	_in_port = false
+	var session := VoyageSession.new()
+	session.from_dict(state.voyage, state, _voyage_ship_id)
+	session.voyage_finished.connect(_on_session_voyage_finished)
+	var sea = SEA_SCENE.instantiate()
+	_world = sea
+	add_child(sea)
+	sea.setup(session)
+	sea.voyage_finished.connect(_on_voyage_finished)
+	var hud = HUD_SCENE.instantiate()
+	_ui = hud
+	add_child(hud)
+	hud.setup(session, sea)
+
+func _process(delta: float) -> void:
+	if _in_port or state == null or _world == null or not ("session" in _world) or _world.session == null:
+		return
+	_autosave_timer += delta
+	if _autosave_timer >= 15.0:
+		_autosave_timer = 0.0
+		state.voyage = _world.session.to_dict()
+		SaveManager.autosave(state)
 
 func _show_port(report: Dictionary) -> void:
 	_clear_stage()
@@ -112,5 +151,7 @@ func _on_voyage_finished(result: Dictionary) -> void:
 	if report.is_empty():
 		report = state.apply_voyage_result(_voyage_mission_id, _voyage_ship_id, result, result.get("end_components", {}))
 	_pending_report = {}
+	state.voyage = {}
+	state.current_mission_id = ""
 	print("[Naval] پایان سفر: %s | غنیمت ذخیره‌شده: %s" % [str(report.get("outcome", "")), str(report.get("loot_stored", {}))])
 	_show_port(report)

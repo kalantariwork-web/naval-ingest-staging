@@ -66,6 +66,7 @@ var _lbl_phase: Label = null
 var _lbl_enemies: Label = null
 var _lbl_port_dist: Label = null
 var _lbl_weather: Label = null
+var _lbl_weather_warning: Label = null
 var _lbl_target: Label = null
 var _bar_target: UiBar = null
 var _lbl_target_range: Label = null
@@ -173,6 +174,8 @@ func _build() -> void:
 	mv.add_child(_lbl_port_dist)
 	_lbl_weather = UiKit.label("", 13, UiKit.COL_SEA)
 	mv.add_child(_lbl_weather)
+	_lbl_weather_warning = UiKit.label("", 13, UiKit.COL_WARN)
+	mv.add_child(_lbl_weather_warning)
 	var nav_row := UiKit.hbox(6)
 	mv.add_child(nav_row)
 	_lbl_nav_arrow = UiKit.label("▲", 24, UiKit.COL_GOLD)

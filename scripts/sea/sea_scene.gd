@@ -616,20 +616,30 @@ func _update_boarding(delta: float) -> void:
 			_boarding_soldiers = kept
 
 
+func _camera_mode_key() -> String:
+	if not _balloon_visuals.is_empty():
+		return "aerial"
+	if session != null and session.phase == "combat":
+		return "combat"
+	return "travel"
+
 func _camera_base() -> Dictionary:
 	var sim: ShipSim = session.player
 	var slen: float = float(_player_view.ship_length())
+	var mode: Dictionary = GameData.CAMERA_MODES.get(_camera_mode_key(), GameData.CAMERA_MODES["travel"])
 	var fwd := Vector3(cos(sim.heading), 0.0, sin(sim.heading))
 	var right := Vector3(fwd.z, 0.0, -fwd.x)
-	var dist := (24.0 + slen * 0.68) * _cam_zoom
-	var height := (13.0 + slen * 0.48) * _cam_zoom
-	var side := 5.0 + slen * 0.12
+	var dist := (float(mode.get("distance", 24.0)) + slen * float(mode.get("distance_per_length", 0.68))) * _cam_zoom
+	var height := (float(mode.get("height", 13.0)) + slen * float(mode.get("height_per_length", 0.48))) * _cam_zoom
+	var side := float(mode.get("side", 5.0)) + slen * float(mode.get("side_per_length", 0.12))
+	var ahead := float(mode.get("ahead", 12.0)) + slen * float(mode.get("ahead_per_length", 0.6))
 	var base_h := -fwd * dist + right * side
 	var horiz := Vector2(base_h.x, base_h.z).length()
+	_camera.fov = float(mode.get("fov", 68.0))
 	return {
 		"fwd": fwd, "offset": base_h + Vector3(0.0, height, 0.0), "height": height,
 		"horiz": horiz, "elevation": atan2(height, horiz), "radius": sqrt(horiz * horiz + height * height),
-		"azimuth": atan2(base_h.z, base_h.x), "ahead": 12.0 + slen * 0.6,
+		"azimuth": atan2(base_h.z, base_h.x), "ahead": ahead,
 	}
 func orbit_camera(dx: float, dy: float) -> void:
 	if _player_view == null or session == null:
@@ -892,13 +902,12 @@ func _update_camera(delta: float, snap: bool) -> void:
 	if want.y < 0.8:
 		want.y = 0.8
 	var _min_dist := float(sim.length) * 0.5 + 6.0
-	var _horiz := Vector2(want.x - p.x, want.z - p.z)
-	if _horiz.length() < _min_dist and _horiz.length() > 0.001:
-		_horiz = _horiz.normalized() * _min_dist
-		want.x = p.x + _horiz.x
-		want.z = p.z + _horiz.y
+	var _delta := want - p
+	if _delta.length() < _min_dist and _delta.length() > 0.001:
+		want = p + _delta.normalized() * _min_dist
 	var cam_fwd := Vector3(-cos(az), 0.0, -sin(az))
-	var look_want := Vector3(sim.pos.x, 0.0, sim.pos.y) + cam_fwd * float(base["ahead"]) + Vector3(0.0, 0.4, 0.0)
+	var look_ahead := float(base["ahead"]) * clampf(cos(elev), 0.25, 1.0)
+	var look_want := Vector3(sim.pos.x, 0.0, sim.pos.y) + cam_fwd * look_ahead + Vector3(0.0, 0.8, 0.0)
 	if snap or not _cam_ready:
 		_camera.position = want
 		_cam_look = look_want

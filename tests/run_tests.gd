@@ -36,6 +36,8 @@ const SUITES := [
 	preload("res://tests/test_ship_upgrade.gd"),
 	preload("res://tests/test_crew_experience_save.gd"),
 	preload("res://tests/test_crew_ratio.gd"),
+	preload("res://tests/test_camera_data.gd"),
+	preload("res://tests/test_audio_quiet.gd"),
 	preload("res://tests/test_mission_waves.gd"),
 	preload("res://tests/test_captain_level.gd"),
 ]

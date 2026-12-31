@@ -330,6 +330,9 @@ func from_dict(d: Dictionary, p_state: GameState, ship_id: String) -> void:
 	if not GameData.MISSIONS.has(mission_key):
 		return
 	mission = GameData.MISSIONS[mission_key]
+	var _r := RandomNumberGenerator.new()
+	_r.randomize()
+	weather = WeatherModel.new(str(mission.get("weather", "clear")), deg_to_rad(float(mission.get("wind_dir_deg", 0.0))), _r)
 	var ship: Dictionary = p_state.ships[ship_id]
 	player = ShipSim.create_player(str(ship["class"]), ship["components"], ship_id, float(ship.get("upgrade", 1.0)), ship.get("crew", {}))
 	var pd: Dictionary = d.get("player", {})

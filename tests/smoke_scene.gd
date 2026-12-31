@@ -183,7 +183,7 @@ func _run() -> void:
 		print("[SMOKE] FAIL: player ship left the camera frame")
 		quit(1)
 		return
-	if elev_high - elev_low > 0.61 or sea._camera.fov < 64.0:
+	if elev_high - elev_low < 1.0 or sea._camera.fov < 64.0:
 		print("[SMOKE] FAIL: camera range is not tight or field of view is not wider")
 		quit(1)
 		return

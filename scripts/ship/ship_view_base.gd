@@ -25,6 +25,11 @@ var _sink_t := 0.0
 var _sink_roll := 1.0
 var _trim_anim := 1.0
 var _hit_recoil := 0.0
+var _scorch_marks: Array = []
+const MAX_SCORCH := 8
+var _mast_broken := false
+var _mast_fall_t := 0.0
+var _falling_pieces: Array = []
 var _crew_scale := 1.0
 var _deck_y := 1.0
 

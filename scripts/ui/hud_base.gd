@@ -105,6 +105,12 @@ func _build() -> void:
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.resized.connect(_layout)
+	var gbtn := Button.new()
+	gbtn.text = "⚙"
+	gbtn.custom_minimum_size = Vector2(44, 44)
+	gbtn.position = Vector2(12, 12)
+	gbtn.pressed.connect(_open_graphics_settings)
+	_root.add_child(gbtn)
 	_ship_panel = UiKit.panel()
 	_ship_panel.custom_minimum_size.x = 340.0
 	_ship_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -458,3 +464,11 @@ func _fmt_resources(d: Dictionary) -> String:
 		if not GameData.RESOURCES.has(str(k)) and int(d[k]) > 0:
 			parts.append("%s %d" % [str(k), int(d[k])])
 	return "، ".join(parts)
+
+func _open_graphics_settings() -> void:
+	var overlay = load("res://scripts/ui/graphics_settings.gd").new()
+	overlay.changed.connect(func():
+		if sea != null and sea.has_method("apply_quality"):
+			sea.apply_quality()
+	)
+	add_child(overlay)

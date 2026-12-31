@@ -83,6 +83,15 @@ func _build_water() -> void:
 	_water_mat = water.material_override as ShaderMaterial
 	QualitySettings.new().apply_water(_water_mat)
 	add_child(water)
+
+
+func apply_quality() -> void:
+	var q := QualitySettings.new()
+	if _env != null and _env.environment != null:
+		q.apply_to_environment(_env.environment, _sun)
+	q.apply_to_viewport(get_viewport())
+	if _water_mat != null:
+		q.apply_water(_water_mat)
 func _build_route() -> void:
 	var m_stone := MeshKit.material(Color(0.50, 0.49, 0.45), 0.95)
 	var m_stone_dark := MeshKit.material(Color(0.36, 0.35, 0.33), 0.95)

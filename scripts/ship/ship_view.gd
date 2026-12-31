@@ -22,6 +22,32 @@ func flash_hit(strength := 1.0) -> void:
 	_hit_recoil = maxf(_hit_recoil, 0.14 * strength)
 
 
+## رد آسیب روی بدنه: یک لکهٔ سوخته/خراش تیره در نقطهٔ برخورد.
+func add_scorch_mark(world_pos: Vector3) -> void:
+	if _body == null or _scorch_marks.size() >= MAX_SCORCH:
+		return
+	var local_pos := _body.to_local(world_pos)
+	# محدود به بدنه
+	local_pos.y = clampf(local_pos.y, -0.6, 1.2)
+	var mi := MeshInstance3D.new()
+	mi.mesh = SphereMesh.new()
+	(mi.mesh as SphereMesh).radius = 0.35
+	(mi.mesh as SphereMesh).height = 0.18
+	(mi.mesh as SphereMesh).radial_segments = 8
+	(mi.mesh as SphereMesh).rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.08, 0.06, 0.05, 0.85)
+	mat.roughness = 1.0
+	mat.metallic = 0.0
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = local_pos
+	mi.scale = Vector3(1.0, 0.3, 1.0)
+	_body.add_child(mi)
+	_scorch_marks.append(mi)
+
+
 ## --- مدل‌ها ---
 
 func _build() -> void:
@@ -281,6 +307,60 @@ func _apply_state_visuals() -> void:
 	if _rudder != null:
 		_rudder.visible = sim.component_ratio("rudder") > 0.05
 		_rudder.rotation.z = (1.0 - sim.component_ratio("rudder")) * 0.6
+	# شکستن دکل: وقتی بادبان به‌اندازهٔ کافی آسیب دید، دکل خم می‌شود و قطعه می‌افتد.
+	var sail_ratio := sim.component_ratio("sail")
+	if sail_ratio <= 0.12 and not _mast_broken and not sim.sunk:
+		_mast_broken = true
+		_mast_fall_t = 0.0
+		for m in _masts:
+			if m is Node3D:
+				(m as Node3D).rotation.x = 1.15
+		# قطعهٔ افتاده
+		var piece := MeshInstance3D.new()
+		piece.mesh = BoxMesh.new()
+		(piece.mesh as BoxMesh).size = Vector3(1.2, 0.25, 0.6)
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.42, 0.30, 0.18)
+		pmat.roughness = 0.9
+		piece.material_override = pmat
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piece.position = Vector3(0.0, _deck_y + 1.0, 0.0)
+		_body.add_child(piece)
+		_falling_pieces.append({"node": piece, "vel": Vector3(0.0, 0.0, 0.0), "t": 0.0})
+	# انیمیشن افتادن قطعات
+	var i := 0
+	while i < _falling_pieces.size():
+		var fp: Dictionary = _falling_pieces[i]
+		var n: Node3D = fp["node"]
+		if not is_instance_valid(n):
+			_falling_pieces.remove_at(i)
+			continue
+		fp["t"] = float(fp["t"]) + 0.016
+		fp["vel"] = (fp["vel"] as Vector3) + Vector3(0, -9.8 * 0.016, 0)
+		n.position += (fp["vel"] as Vector3) * 0.016
+		if float(fp["t"]) > 0.6 and n.position.y < 0.5:
+			# splash
+			var ring := MeshInstance3D.new()
+			ring.mesh = SphereMesh.new()
+			(ring.mesh as SphereMesh).radius = 0.8
+			(ring.mesh as SphereMesh).height = 0.15
+			var rmat := StandardMaterial3D.new()
+			rmat.albedo_color = Color(0.88, 0.95, 0.98, 0.6)
+			rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			ring.material_override = rmat
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ring.position = Vector3(n.position.x, 0.1, n.position.z)
+			_body.add_child(ring)
+			ring.scale = Vector3(1.4, 0.12, 1.4)
+			n.queue_free()
+			_falling_pieces.remove_at(i)
+			continue
+		i += 1
+	# خم شدن دکل در صورت آسیب متوسط
+	if sail_ratio <= 0.5 and sail_ratio > 0.12:
+		for m in _masts:
+			if m is Node3D:
+				(m as Node3D).rotation.x = lerpf(0.0, 0.6, 1.0 - sail_ratio * 2.0)
 	# سلاح‌ها: نمای آسیب‌دیده و از کارافتادگی (خم/افتاده) و پنهان‌سازی در نابودی
 	var weapon_ratio := sim.component_ratio("weapon")
 	var has_weapon := sim.max_component_hp("weapon") > 0.0

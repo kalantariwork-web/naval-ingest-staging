@@ -15,6 +15,8 @@ var _fx_root: Node3D = null
 var _proj_root: Node3D = null
 var _projectiles: Array = []
 var _effects: Array = []
+var _effect_pool: Array = []
+const EFFECT_POOL_CAP := 256
 var _proj_meshes := {}
 var _fx_mats := {}
 var projectiles_spawned_total := 0
@@ -45,6 +47,29 @@ func _fx_material(color: Color, emissive := false) -> StandardMaterial3D:
 		m.emission_energy_multiplier = 2.0
 	_fx_mats[key] = m
 	return m
+
+
+func _acquire_effect_node(mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var node: MeshInstance3D = null
+	if not _effect_pool.is_empty():
+		node = _effect_pool.pop_back()
+	if node == null or not is_instance_valid(node):
+		node = MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visible = true
+	return node
+
+
+func _release_effect_node(node: MeshInstance3D) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	node.visible = false
+	if _effect_pool.size() < EFFECT_POOL_CAP:
+		_effect_pool.append(node)
+	else:
+		node.queue_free()
 
 func _on_shot_fired(info: Dictionary) -> void:
 	if _proj_root == null or session == null:
@@ -84,10 +109,7 @@ func _on_shot_fired(info: Dictionary) -> void:
 	projectiles_spawned_total += 1
 	_spawn_smoke_burst(from, 4, 0.55, 1.0, 14.0)
 	# شعلهٔ دهانهٔ سلاح
-	var flash := MeshInstance3D.new()
-	flash.mesh = _proj_meshes["sphere"]
-	flash.material_override = _fx_material(Color(1.0, 0.85, 0.45), true)
-	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var flash := _acquire_effect_node(_proj_meshes["sphere"], _fx_material(Color(1.0, 0.85, 0.45), true))
 	flash.position = from
 	flash.scale = Vector3.ONE * 0.6
 	_proj_root.add_child(flash)
@@ -110,10 +132,7 @@ func _spawn_smoke_burst(pos: Vector3, count: int, size: float, life: float, drif
 	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
 	var mat := _fx_material(Color(0.62, 0.62, 0.62))
 	for i in count:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _proj_meshes["sphere"]
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mi := _acquire_effect_node(_proj_meshes["sphere"], mat)
 		var s := size * _fx_rng.randf_range(0.7, 1.4)
 		mi.scale = Vector3.ONE * s
 		mi.position = pos + Vector3(_fx_rng.randf_range(-0.4, 0.4), _fx_rng.randf_range(-0.1, 0.4), _fx_rng.randf_range(-0.4, 0.4))
@@ -128,10 +147,7 @@ func _spawn_dust_burst(pos: Vector3, count: int, size: float, life: float) -> vo
 	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
 	var mat := _fx_material(Color(0.66, 0.54, 0.38))
 	for i in count:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _proj_meshes["sphere"]
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mi := _acquire_effect_node(_proj_meshes["sphere"], mat)
 		var s := size * _fx_rng.randf_range(0.7, 1.4)
 		mi.scale = Vector3.ONE * s
 		mi.position = pos + Vector3(_fx_rng.randf_range(-0.5, 0.5), _fx_rng.randf_range(0.0, 0.4), _fx_rng.randf_range(-0.5, 0.5))
@@ -238,6 +254,8 @@ func _spawn_impact(p: Dictionary) -> void:
 		var view = p["target_view"]
 		if view != null and is_instance_valid(view) and view.has_method("flash_hit"):
 			view.flash_hit()
+		if view != null and is_instance_valid(view) and view.has_method("add_scorch_mark"):
+			view.add_scorch_mark(end_pos)
 		_spawn_spark_burst(end_pos, Color(1.0, 0.80, 0.35), 6, 7.0, 0.45, 0.22)
 		_spawn_spark_burst(end_pos, Color(1.0, 0.95, 0.80), 3, 4.0, 0.30, 0.16)
 		_spawn_dust_burst(end_pos, 4, 0.42, 0.9)
@@ -253,17 +271,15 @@ func _spawn_impact(p: Dictionary) -> void:
 			_spawn_spark_burst(end_pos, Color(0.25, 0.24, 0.24), 6, 6.0, 1.1, 0.55)
 			_spawn_smoke_burst(end_pos, 9, 1.0, 2.0, 14.0)
 			# ستون آب
-			var col := MeshInstance3D.new()
 			var ccyl := CylinderMesh.new()
 			ccyl.top_radius = 2.0
 			ccyl.bottom_radius = 3.5
 			ccyl.height = 1.0
 			ccyl.radial_segments = 12
 			ccyl.rings = 1
-			col.mesh = ccyl
 			var cmat := MeshKit.material(Color(0.85, 0.92, 0.98, 0.6), 1.0)
 			cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			col.material_override = cmat
+			var col := _acquire_effect_node(ccyl, cmat)
 			col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			col.position = Vector3(end_pos.x, 0.5, end_pos.z)
 			_fx_root.add_child(col)
@@ -295,10 +311,7 @@ func _spawn_wood_chips(pos: Vector3, count: int) -> void:
 	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
 	var mat := _fx_material(Color(0.55, 0.38, 0.22))
 	for i in count:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _proj_meshes["box"]
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mi := _acquire_effect_node(_proj_meshes["box"], mat)
 		var s := _fx_rng.randf_range(0.12, 0.28)
 		mi.scale = Vector3(s * 1.6, s * 0.4, s * 0.9)
 		mi.position = pos + Vector3(_fx_rng.randf_range(-0.4, 0.4), _fx_rng.randf_range(0.0, 0.6), _fx_rng.randf_range(-0.4, 0.4))
@@ -315,10 +328,7 @@ func _spawn_spark_burst(pos: Vector3, color: Color, count: int, speed: float, li
 	var mesh: Mesh = _proj_meshes["box"] if count > 5 else _proj_meshes["sphere"]
 	var mat := _fx_material(color, color.r > 0.55)
 	for i in count:
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mi := _acquire_effect_node(mesh, mat)
 		var s := size * _fx_rng.randf_range(0.7, 1.3)
 		mi.scale = Vector3.ONE * s
 		mi.position = pos + Vector3(_fx_rng.randf_range(-0.3, 0.3), _fx_rng.randf_range(-0.2, 0.3), _fx_rng.randf_range(-0.3, 0.3))
@@ -330,10 +340,7 @@ func _spawn_spark_burst(pos: Vector3, color: Color, count: int, speed: float, li
 		})
 		effects_spawned_total += 1
 func _spawn_splash(pos: Vector3) -> void:
-	var ring := MeshInstance3D.new()
-	ring.mesh = _proj_meshes["sphere"]
-	ring.material_override = _fx_material(Color(0.88, 0.95, 0.98))
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ring := _acquire_effect_node(_proj_meshes["sphere"], _fx_material(Color(0.88, 0.95, 0.98)))
 	ring.position = pos
 	ring.scale = Vector3(1.4, 0.12, 1.4)
 	_fx_root.add_child(ring)
@@ -364,7 +371,7 @@ func _update_effects(delta: float) -> void:
 			continue
 		e["life"] = float(e["life"]) - delta
 		if float(e["life"]) <= 0.0:
-			node.queue_free()
+			_release_effect_node(node)
 			continue
 		var vel: Vector3 = e["vel"]
 		vel.y -= float(e["gravity"]) * delta

@@ -101,6 +101,10 @@ func _build_header() -> Control:
 	help_btn.tooltip_text = "آموزش بازی"
 	help_btn.pressed.connect(_open_guide)
 	row.add_child(help_btn)
+	var gfx_btn := UiKit.button("⚙", 22, Vector2(48, 44))
+	gfx_btn.tooltip_text = "تنظیمات گرافیک"
+	gfx_btn.pressed.connect(_open_graphics_settings)
+	row.add_child(gfx_btn)
 	var save_btn := UiKit.button("ذخیره بازی", 15, Vector2(120, 44))
 	save_btn.pressed.connect(func() -> void: save_requested.emit())
 	row.add_child(save_btn)
@@ -115,6 +119,14 @@ func _build_header() -> Control:
 
 
 ## آموزش بازی: در صفحهٔ اول با دکمهٔ «؟» باز می‌شود (آموزش دیگر خودکار در شروع سفر نمی‌آید).
+func _open_graphics_settings() -> void:
+	var overlay = load("res://scripts/ui/graphics_settings.gd").new()
+	overlay.changed.connect(func():
+		var q := QualitySettings.new()
+		q.apply_to_viewport(get_viewport())
+	)
+	add_child(overlay)
+
 func _open_guide() -> void:
 	if _guide_overlay != null:
 		return

@@ -28,6 +28,12 @@ var _pinch_start_dist := 0.0
 var _pinch_start_zoom := 1.0
 var _cam_user_orbited := false
 var _cam_reset_timer := 0.0
+var _cam_locked := false
+var _cam_locked_enemy_id := ""
+var _cinematic_ram_timer := 0.0
+var _cinematic_ram_pos := Vector3.ZERO
+var _cinematic_ram_attacker := ""
+var _cinematic_ram_defender := ""
 var _touch_positions: Dictionary = {}
 var _pinch_active := false
 var _last_touch_msec := -100000
@@ -39,6 +45,10 @@ var _wake_timer := 0.0
 var _balloon_visuals: Array = []
 var _quality: QualitySettings = null
 var _last_quality_level: int = -1
+var _perf_timer := 0.0
+var _perf_fps := 0.0
+var _perf_draw_calls := 0
+var _perf_mesh_count := 0
 func setup(p_session: VoyageSession) -> void:
 	session = p_session
 	_fx_rng.seed = 12345
@@ -53,6 +63,10 @@ func setup(p_session: VoyageSession) -> void:
 	session.shot_fired.connect(_on_shot_fired)
 	if session.has_signal("balloon_attack_started"):
 		session.balloon_attack_started.connect(_on_balloon_attack_started)
+	if session.has_signal("ram_collision"):
+		session.ram_collision.connect(_on_ram_collision)
+	if session.has_signal("fire_ship_contact"):
+		session.fire_ship_contact.connect(_on_fire_ship_contact)
 func _build_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -220,16 +234,19 @@ func _build_ships() -> void:
 	_player_view = SHIP_SCENE.instantiate()
 	add_child(_player_view)
 	_player_view.setup(session.player)
+	_ship_views.append(_player_view)
 	for e in session.enemies:
 		var v = SHIP_SCENE.instantiate()
 		add_child(v)
 		v.setup(e)
 		_enemy_views.append(v)
+		_ship_views.append(v)
 	for t in session.traders:
 		var v = SHIP_SCENE.instantiate()
 		add_child(v)
 		v.setup(t)
 		_enemy_views.append(v)
+		_ship_views.append(v)
 func start_boarding_visual(attacker: ShipSim, defender: ShipSim, captured: bool) -> void:
 	_clear_boarding_soldiers()
 	_boarding_active = true
@@ -420,6 +437,7 @@ func _process(delta: float) -> void:
 		session.update(delta)
 	_apply_weather_visuals(session.weather.weather_key)
 	_cam_reset_timer = maxf(0.0, _cam_reset_timer - delta)
+	_cinematic_ram_timer = maxf(0.0, _cinematic_ram_timer - delta)
 	# Auto Quality بر اساس FPS (با تأخیر داخل update_auto)
 	if _quality != null:
 		var _prev_lvl := _quality.level
@@ -446,6 +464,8 @@ func _process(delta: float) -> void:
 	_update_clouds(delta)
 	_update_wake(delta)
 	_update_camera(delta, false)
+	_update_lod()
+	_update_performance(delta)
 	_update_boarding(delta)
 	_update_balloons(delta)
 func _update_clouds(delta: float) -> void:
@@ -547,6 +567,68 @@ func reset_camera() -> void:
 	_cam_orbit.reset()
 	_cam_user_orbited = false
 	_cam_reset_timer = 2.0
+	_cam_locked = false
+	_cam_locked_enemy_id = ""
+
+func lock_camera_on_enemy(enemy = null) -> void:
+	if enemy == null and session != null:
+		enemy = session.player.target
+	if enemy == null:
+		return
+	var e = enemy
+	if e is String and session != null:
+		e = session._ship_by_id(str(enemy))
+	if e == null or not e.alive:
+		return
+	_cam_locked = true
+	_cam_locked_enemy_id = str(e.id)
+	_cam_user_orbited = false
+	# زوم حفظ می‌شود؛ فقط زاویه قفل می‌شود.
+	if session != null:
+		session.set_aim_target(e)
+
+func unlock_camera() -> void:
+	_cam_locked = false
+	_cam_locked_enemy_id = ""
+
+func toggle_camera_lock(enemy = null) -> bool:
+	if _cam_locked:
+		unlock_camera()
+		return false
+	lock_camera_on_enemy(enemy)
+	return _cam_locked
+
+func camera_lock_enabled() -> bool:
+	return _cam_locked
+
+func is_camera_locked() -> bool:
+	return _cam_locked
+
+func get_camera_locked_enemy() -> String:
+	return _cam_locked_enemy_id
+
+func trigger_ram_cinematic(pos = null, attacker = null, defender = null) -> void:
+	if pos != null:
+		if pos is Vector2:
+			_cinematic_ram_pos = Vector3(pos.x, 0.0, pos.y)
+		else:
+			_cinematic_ram_pos = pos
+	elif session != null and session.player != null:
+		_cinematic_ram_pos = Vector3(session.player.pos.x, 0.0, session.player.pos.y)
+	_cinematic_ram_attacker = str(attacker) if attacker != null else ""
+	_cinematic_ram_defender = str(defender) if defender != null else ""
+	_cinematic_ram_timer = 2.5
+
+func start_cinematic_ram(pos = null, attacker = null, defender = null) -> void:
+	trigger_ram_cinematic(pos, attacker, defender)
+
+func _on_ram_collision(info: Dictionary) -> void:
+	var pos = info.get("pos", null)
+	trigger_ram_cinematic(pos, info.get("attacker", null), info.get("defender", null))
+
+func _on_fire_ship_contact(info: Dictionary) -> void:
+	# کشتی آتش‌زا با برخورد، آتش را منتقل کرد؛ دوربین اختیاری نزدیک می‌شود.
+	pass
 func cam_forward_angle() -> float:
 	if session == null:
 		return 0.0
@@ -701,8 +783,16 @@ func _update_camera(delta: float, snap: bool) -> void:
 	var sim: ShipSim = session.player
 	var base := _camera_base()
 	var p := Vector3(sim.pos.x, 0.0, sim.pos.y)
+	# قفل دوربین روی دشمن انتخاب‌شده
+	if _cam_locked and session != null and session.player != null and session.player.alive:
+		var _locked_e = session._ship_by_id(_cam_locked_enemy_id) if session.has_method("_ship_by_id") else null
+		if _locked_e != null and _locked_e.alive:
+			var _to: Vector2 = _locked_e.pos - session.player.pos
+			_cam_orbit.yaw_offset = wrapf(atan2(_to.y, _to.x) - session.player.heading, -PI, PI)
+		else:
+			unlock_camera()
 	# تنظیم خودکار زاویه در نبرد (فقط اگر بازیکن چرخانده نباشد)
-	if _cam_reset_timer <= 0.0 and not _cam_user_orbited and session != null and session.player != null and session.player.alive:
+	if _cam_reset_timer <= 0.0 and not _cam_user_orbited and not _cam_locked and session != null and session.player != null and session.player.alive:
 		var _nearest = session.nearest_alive_enemy() if session.has_method("nearest_alive_enemy") else null
 		if _nearest != null and is_instance_valid(_nearest):
 			var _to: Vector2 = _nearest.pos - session.player.pos
@@ -717,6 +807,11 @@ func _update_camera(delta: float, snap: bool) -> void:
 	var radius: float = float(base["radius"])
 	var horiz_r := radius * cos(elev)
 	var want := p + Vector3(cos(az) * horiz_r, radius * sin(elev), sin(az) * horiz_r)
+	# نمای سینمایی برخورد دژکوب
+	if _cinematic_ram_timer > 0.0:
+		var _cp := _cinematic_ram_pos if _cinematic_ram_pos != Vector3.ZERO else p
+		var _ang := az + 0.6
+		want = _cp + Vector3(cos(_ang) * 18.0, 12.0, sin(_ang) * 18.0)
 	# جلوگیری از ورود دوربین به داخل کشتی یا زیر آب
 	if want.y < 0.8:
 		want.y = 0.8
@@ -914,6 +1009,54 @@ func _update_balloons(delta: float) -> void:
 		_remove_balloon_visual(v)
 		_balloon_visuals.erase(v)
 
+
+func _update_lod() -> void:
+	if _camera == null:
+		return
+	for v in _ship_views:
+		if not is_instance_valid(v):
+			continue
+		var d := (_camera.global_position - (v as Node3D).global_position).length()
+		var level := 0
+		if d > 500.0:
+			level = 2
+		elif d > 220.0:
+			level = 1
+		if v.has_method("set_lod_level"):
+			v.set_lod_level(level)
+
+func _update_performance(delta: float) -> void:
+	_perf_timer -= delta
+	if _perf_timer > 0.0:
+		return
+	_perf_timer = 1.0
+	_perf_fps = Performance.get_monitor(Performance.TIME_FPS)
+	_perf_draw_calls = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	_perf_mesh_count = _count_meshes(self)
+
+func _count_meshes(node: Node) -> int:
+	var n := 0
+	if node is MeshInstance3D:
+		n += 1
+	for c in node.get_children():
+		n += _count_meshes(c)
+	return n
+
+func get_performance_stats() -> Dictionary:
+	return {"fps": _perf_fps, "draw_calls": _perf_draw_calls, "mesh_count": _perf_mesh_count, "quality_level": (_quality.level if _quality != null else -1)}
+
+func update_lod() -> void:
+	_update_lod()
+
+func measure_performance() -> Dictionary:
+	return get_performance_stats()
+
+func get_lod_stats() -> Dictionary:
+	var out := {}
+	for v in _ship_views:
+		if is_instance_valid(v) and v.has_method("get"):
+			out[str(v.name)] = int(v.get("_lod_level"))
+	return out
 
 func _find_balloon_attack(attack_id: String) -> Dictionary:
 	if session == null:

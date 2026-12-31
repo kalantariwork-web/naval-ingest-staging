@@ -10,6 +10,7 @@ const FX_MAX_LIFETIME := 2.0
 var session: VoyageSession = null
 var _player_view = null
 var _enemy_views: Array = []
+var _ship_views: Array = []
 var _shake := 0.0
 var _fx_root: Node3D = null
 var _proj_root: Node3D = null

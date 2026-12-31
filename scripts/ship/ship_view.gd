@@ -84,6 +84,8 @@ func _build() -> void:
 				_add_golden_shields(m_gold)
 		"fast_rowboat":
 			_build_rowboat(m_hull, m_hull_dark, m_deck, m_deck_dark, m_mast, m_sail, m_metal, m_rope, m_lantern)
+		"fire_ship":
+			_build_fire_ship(m_hull, m_hull_dark, m_deck, m_deck_dark, m_mast, m_sail, m_metal, m_gold, m_rope, m_lantern)
 		"heavy_pirate":
 			_build_pirate(m_hull, m_hull_dark, m_deck, m_deck_dark, m_mast, m_sail, m_metal, m_gold, m_rope, m_lantern)
 		_:
@@ -229,6 +231,25 @@ func _build_warship(m_hull: Material, m_dark: Material, m_deck: Material, m_deck
 	MeshKit.box(_body, Vector3(len * 0.06, 0.25, 0.28), Vector3(len * 0.55, 0.2, 0.0), m_metal)
 	MeshKit.box(_body, Vector3(0.18, 0.8, w * 0.14), Vector3(len * 0.50, hh * 0.75, 0.0), m_gold)
 
+
+## کشتی آتش‌زا: بدنهٔ چوبی قدیمی با دکل کوتاه و ظرف‌های آتش روی عرشه.
+func _build_fire_ship(m_hull: Material, m_dark: Material, m_deck: Material, m_deck_d: Material, m_mast: Material, m_sail: Material, m_metal: Material, m_gold: Material, m_rope: Material, m_lantern: Material) -> void:
+	var len := sim.length
+	var w := sim.width
+	var hh := 1.1 + w * 0.24
+	_body = _make_hull(len, w, hh, m_hull, m_dark, m_deck, m_deck_d, 1.1, len * 0.06)
+	var wd := w * 0.70
+	var mh := sim.mast_h
+	_add_mast(_body, -len * 0.06, mh, w * 1.15, mh * 0.40, 1, m_mast, m_sail, m_dark, m_rope, len, w)
+	# ظرف‌های آتش روی عرشه
+	var m_fire := MeshKit.emissive_material(Color(1.0, 0.45, 0.12), 2.4)
+	for i in 3:
+		var cx := -len * 0.18 + float(i) * len * 0.18
+		var cz := (0.0 if i == 1 else (wd * 0.22 if i == 0 else -wd * 0.22))
+		MeshKit.cylinder(_body, 0.16, 0.20, 0.45, Vector3(cx, _deck_y + 0.22, cz), m_metal, Vector3.ZERO, 8)
+		MeshKit.cylinder(_body, 0.0, 0.14, 0.55, Vector3(cx, _deck_y + 0.55, cz), m_fire, Vector3.ZERO, 6)
+	_rudder = MeshKit.box(_body, Vector3(0.09, hh * 0.75, w * 0.14), Vector3(-len * 0.49, -hh * 0.2, 0.0), m_dark)
+	MeshKit.box(_body, Vector3(len * 0.06, 0.22, 0.26), Vector3(len * 0.52, _deck_y * 0.2, 0.0), m_metal)
 
 func _build_crew(deck_col: Color, hull_col: Color) -> void:
 	var n := clampi(int(ceil(float(sim.crew) / 4.0)), 3, 8)

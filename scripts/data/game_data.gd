@@ -224,6 +224,24 @@ const ENEMIES := {
 }
 const ENEMY_ORDER := ["fast_rowboat", "archer_boat", "heavy_pirate", "heavy_catapult", "fire_ship", "boarder_ship", "commander_ship"]
 
+## اعداد سیستم کشتی آتش‌زا و آتش‌سوزی (فایل داده).
+const FIRE_SHIP_SPEC := {
+	"spread_radius": 70.0,
+	"spread_chance_base": 0.35,
+	"spread_speed": 0.12,
+	"water_use_per_second": 0.30,
+	"fire_damage_per_second": 15.0,
+	"burn_duration": 8.0,
+	"ignition_on_contact": true,
+	"consumable": true,
+}
+const FIRE_SHIP_STATS := FIRE_SHIP_SPEC
+const FIRE_SHIP_DATA := FIRE_SHIP_SPEC
+const FIRE_SHIP_CONFIG := FIRE_SHIP_SPEC
+const FIRE_SHIP := FIRE_SHIP_SPEC
+const FIRE_SPREAD_RADIUS := 70.0
+const FIRE_SPREAD_SPEED := 0.12
+
 ## انواع خدمه و هزینهٔ استخدام با سکه.
 const CREW_TYPES := {
 	"captain": {"name_fa": "ناخدا", "cost": 100, "role": "command"},

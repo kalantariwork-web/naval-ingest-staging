@@ -10,6 +10,8 @@ signal voyage_finished(result: Dictionary)
 signal shot_fired(info: Dictionary)
 ## حمله هوایی با بالن: شروع شد (برای نمایش سه‌بعدی).
 signal balloon_attack_started(info: Dictionary)
+signal ram_collision(info: Dictionary)
+signal fire_ship_contact(info: Dictionary)
 
 const TIME_SCALE := 6.0
 const ENGAGE_RADIUS := 300.0
@@ -452,6 +454,21 @@ func _resolve_ship_collisions() -> void:
 					_add_log("دژکوب «%s» به «%s» کوبید: %d آسیب%s" % [b.name_fa, a.name_fa, int(round(float(ram_b["damage"]))), " (مستقیم از جلو)" if bool(ram_b["front"]) else " (از پهلو)"])
 				else:
 					_add_log("برخورد «%s» و «%s»: هر دو %d آسیب به بدنه" % [a.name_fa, b.name_fa, int(round(dmg))])
+				# نمای سینمایی دژکوب
+				if float(ram_a["damage"]) > dmg or float(ram_b["damage"]) > dmg:
+					var rammer := a if float(ram_a["damage"]) >= float(ram_b["damage"]) else b
+					var rammed := b if rammer == a else a
+					ram_collision.emit({"attacker": rammer.id, "defender": rammed.id, "pos": (rammer.pos + rammed.pos) * 0.5})
+				# کشتی آتش‌زا: با برخورد هدف آتش می‌گیرد و کشتی مصرفی نابود می‌شود.
+				for fs in [a, b]:
+					var other := b if fs == a else a
+					if fs.def_key == "fire_ship" and other.alive:
+						other.start_fire(float(GameData.FIRE_SHIP_SPEC.get("burn_duration", 8.0)))
+						fs.alive = false
+						fs.sunk = true
+						fs.speed_kn = 0.0
+						_add_log("کشتی آتش‌زا «%s» به «%s» برخورد کرد و آتش گرفت." % [fs.name_fa, other.name_fa])
+						fire_ship_contact.emit({"fire_ship": fs.id, "target": other.id, "pos": other.pos})
 				if bool(ra["sunk"]):
 					_add_log("«%s» غرق شد!" % a.name_fa)
 				if bool(rb["sunk"]):

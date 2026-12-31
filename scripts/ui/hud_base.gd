@@ -74,6 +74,7 @@ var _lbl_target_info: Label = null
 var _btn_sail: Button = null
 var _btn_row: Button = null
 var _btn_target: Button = null
+var _btn_cam_lock: Button = null
 var _btn_cam: Button = null
 var _btn_help: Button = null
 var _btn_exit: Button = null
@@ -230,6 +231,10 @@ func _build() -> void:
 	_btn_target = UiKit.button("هدف بعدی", 18, Vector2(200, 54))
 	_btn_target.pressed.connect(_next_target)
 	bv.add_child(_btn_target)
+	_btn_cam_lock = UiKit.button("قفل دوربین", 16, Vector2(200, 44))
+	_btn_cam_lock.name = "CameraLockButton"
+	_btn_cam_lock.pressed.connect(_toggle_camera_lock)
+	bv.add_child(_btn_cam_lock)
 	_btn_board = UiKit.button("تصرف", 18, Vector2(200, 54))
 	_btn_board.name = "BoardButton"
 	_btn_board.pressed.connect(_on_board_pressed)
@@ -358,9 +363,20 @@ func _next_target() -> void:
 	session.select_next_target()
 	if sea != null and sea.has_method("aim_at_enemy"):
 		sea.aim_at_enemy(session.player.target)
+	if sea != null and sea.has_method("camera_lock_enabled") and sea.camera_lock_enabled() and session.player.target != null:
+		sea.lock_camera_on_enemy(session.player.target)
 func _reset_camera() -> void:
 	if sea != null and sea.has_method("reset_camera"):
 		sea.reset_camera()
+
+func _toggle_camera_lock() -> void:
+	if session == null or sea == null:
+		return
+	var t: ShipSim = session.player.target
+	if t == null or not t.alive:
+		t = session.nearest_alive_enemy()
+	if sea.has_method("toggle_camera_lock"):
+		sea.toggle_camera_lock(t)
 
 func _on_balloon_pressed() -> void:
 	pass

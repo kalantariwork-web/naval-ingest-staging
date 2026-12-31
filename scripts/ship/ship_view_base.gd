@@ -32,6 +32,24 @@ var _mast_fall_t := 0.0
 var _falling_pieces: Array = []
 var _crew_scale := 1.0
 var _deck_y := 1.0
+var _lod_level := 0
+
+func set_lod_level(level: int) -> void:
+	_lod_level = clampi(level, 0, 2)
+	if _body == null:
+		return
+	var show_crew := (_lod_level == 0)
+	for c in _crew:
+		if c.has("node") and is_instance_valid(c["node"]):
+			(c["node"] as Node3D).visible = show_crew and (sim == null or sim.alive)
+	var show_flames := (_lod_level <= 1)
+	for f in _flames:
+		if f.has("node") and is_instance_valid(f["node"]):
+			(f["node"] as Node3D).visible = show_flames
+	if _hp_bg != null:
+		_hp_bg.visible = (_lod_level <= 1) and (_hp_bg.visible)
+	if _hp_fill != null:
+		_hp_fill.visible = (_lod_level <= 1) and (_hp_fill.visible)
 
 
 func _strut(parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: Material) -> MeshInstance3D:

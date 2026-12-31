@@ -111,6 +111,28 @@ func test_fire_sinking() -> void:
 		sim.tick_fire(0.5, 0.0, 0.5)
 	check((not sim.alive) and sim.sunk, "آتش و آسیب بدنه کشتی را غرق کرد")
 
+func test_fire_ship_spec_numbers() -> void:
+	check(GameData.FIRE_SHIP.has("spread_radius"), "شعاع پخش تعریف شده")
+	check(GameData.FIRE_SHIP.has("spread_speed"), "سرعت گسترش تعریف شده")
+	check(GameData.FIRE_SHIP.has("water_use_per_second"), "مصرف آب تعریف شده")
+	check(GameData.FIRE_SHIP.has("fire_damage_per_second"), "آسیب در ثانیه تعریف شده")
+	check_eq(float(GameData.FIRE_SPREAD_RADIUS), 70.0, "شعاع پخش آتش")
+
+func test_fire_spread_to_nearby_ship() -> void:
+	var src := ShipSim.create_enemy("fire_ship")
+	src.start_fire()
+	src.fire_intensity = 1.0
+	var dst := ShipSim.create_enemy("fast_rowboat")
+	src.pos = Vector2.ZERO
+	dst.pos = Vector2(20.0, 0.0)
+	var chance := src.spread_chance_to(dst, 0.0, 1.0)
+	check(chance > 0.0, "شانس سرایت به کشتی نزدیک")
+	var spread := src.try_spread_fire(dst, 0.0, 1.0)
+	check(spread, "سرایت ممکن است")
+	if spread:
+		dst.start_fire()
+	check(dst.fire_active, "کشتی نزدیک آتش گرفت")
+
 func test_fire_commands() -> void:
 	var sim := ShipSim.create_player("ship_steamboat")
 	sim.start_fire()

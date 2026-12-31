@@ -223,6 +223,9 @@ func _refresh() -> void:
 	_btn_sail.disabled = not sim.alive or is_modal_open()
 	_btn_row.disabled = not sim.alive or is_modal_open()
 	_btn_target.disabled = not sim.alive or is_modal_open()
+	if _btn_cam_lock != null:
+		_btn_cam_lock.disabled = not sim.alive or is_modal_open()
+		_btn_cam_lock.text = "قفل دوربین: %s" % ("روشن" if (sea != null and sea.has_method("camera_lock_enabled") and sea.camera_lock_enabled()) else "خاموش")
 	_btn_cam.disabled = is_modal_open()
 	_btn_help.disabled = is_modal_open()
 	_btn_exit.disabled = is_modal_open()

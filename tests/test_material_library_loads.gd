@@ -2,9 +2,6 @@ extends NavTestCase
 const MaterialLibrary = preload("res://scripts/graphics/material_library.gd")
 
 func test_material_library_loads() -> void:
-	if not DirAccess.dir_exists_absolute("res://assets/textures/harbor"):
-		print("SKIP: harbor assets missing in this workspace")
-		return
 	for n in MaterialLibrary.material_names():
 		var m := MaterialLibrary.get_material(n)
 		check(m != null, "material %s" % n)

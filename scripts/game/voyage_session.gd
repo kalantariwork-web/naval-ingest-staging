@@ -106,6 +106,8 @@ func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_valu
 	var ship: Dictionary = state.ships[ship_id]
 	player_class = str(ship.get("class", "merchant"))
 	player = ShipSim.create_player(str(ship["class"]), ship["components"], ship_id, float(ship.get("upgrade", 1.0)), ship.get("crew", {}))
+	player.crew_experience = float(ship.get("crew_experience", 0.0))
+	player.crew_health = float(ship.get("crew_health", 1.0))
 	player.team = 0
 	player.pos = route_origin
 	player.heading = 0.0
@@ -271,6 +273,119 @@ func resupply_between_waves(food: int = 0, water: int = 0) -> Dictionary:
 
 func between_waves_repair(component: String = "hull", amount: float = 10.0) -> Dictionary:
 	return repair_between_waves(component, amount)
+
+func to_dict() -> Dictionary:
+	var enemies_out := []
+	for e in enemies:
+		enemies_out.append({
+			"def_key": e.def_key,
+			"pos": e.pos,
+			"heading": e.heading,
+			"comp_hp": e.comp_hp.duplicate(),
+			"alive": e.alive,
+			"crew_health": e.crew_health,
+			"crew_experience": e.crew_experience,
+		})
+	var traders_out := []
+	for t in traders:
+		traders_out.append({
+			"def_key": t.def_key,
+			"pos": t.pos,
+			"heading": t.heading,
+			"comp_hp": t.comp_hp.duplicate(),
+			"alive": t.alive,
+		})
+	return {
+		"mission_key": mission_key,
+		"phase": phase,
+		"current_wave": current_wave,
+		"wave_count": wave_count,
+		"environment": environment,
+		"elapsed_game_seconds": elapsed_game_seconds,
+		"rowing_game_seconds": rowing_game_seconds,
+		"storm_experienced": storm_experienced,
+		"between_waves": between_waves,
+		"wave_break_left": wave_break_left,
+		"supplies_loaded": supplies_loaded.duplicate(),
+		"objective_type": objective_type,
+		"objective_met": objective_met,
+		"objective_failed": objective_failed,
+		"objective_reached": objective_reached,
+		"combat_won": combat_won,
+		"player": {
+			"pos": player.pos,
+			"heading": player.heading,
+			"comp_hp": player.comp_hp.duplicate(),
+			"weapons": player.weapons.duplicate(true),
+			"crew_health": player.crew_health,
+			"crew_experience": player.crew_experience,
+		},
+		"enemies": enemies_out,
+		"traders": traders_out,
+	}
+
+func from_dict(d: Dictionary, p_state: GameState, ship_id: String) -> void:
+	state = p_state
+	mission_key = str(d.get("mission_key", ""))
+	if not GameData.MISSIONS.has(mission_key):
+		return
+	mission = GameData.MISSIONS[mission_key]
+	var ship: Dictionary = p_state.ships[ship_id]
+	player = ShipSim.create_player(str(ship["class"]), ship["components"], ship_id, float(ship.get("upgrade", 1.0)), ship.get("crew", {}))
+	var pd: Dictionary = d.get("player", {})
+	player.pos = pd.get("pos", Vector2.ZERO)
+	player.heading = float(pd.get("heading", 0.0))
+	var php: Dictionary = pd.get("comp_hp", {})
+	for c in php:
+		player.comp_hp[c] = float(php[c])
+	player.weapons = (pd.get("weapons", []) as Array).duplicate(true)
+	player.crew_health = float(pd.get("crew_health", 1.0))
+	player.crew_experience = float(pd.get("crew_experience", 0.0))
+	phase = str(d.get("phase", "outbound"))
+	current_wave = int(d.get("current_wave", 0))
+	wave_count = int(d.get("wave_count", 1))
+	total_waves = wave_count
+	environment = str(d.get("environment", GameData.mission_environment(mission_key)))
+	turnaround = Vector2(float(mission["distance"]), 0.0)
+	obstacles = WorldLayout.obstacles(turnaround)
+	elapsed_game_seconds = float(d.get("elapsed_game_seconds", 0.0))
+	rowing_game_seconds = float(d.get("rowing_game_seconds", 0.0))
+	storm_experienced = bool(d.get("storm_experienced", false))
+	between_waves = bool(d.get("between_waves", false))
+	wave_break_left = float(d.get("wave_break_left", 0.0))
+	wave_transition_left = wave_break_left
+	supplies_loaded = (d.get("supplies_loaded", {}) as Dictionary).duplicate()
+	objective_type = str(d.get("objective_type", GameData.mission_objective_type(mission_key)))
+	objective_met = bool(d.get("objective_met", false))
+	objective_failed = bool(d.get("objective_failed", false))
+	objective_reached = bool(d.get("objective_reached", false))
+	combat_won = bool(d.get("combat_won", false))
+	enemies.clear()
+	for ed in d.get("enemies", []):
+		if not (ed is Dictionary):
+			continue
+		var e := ShipSim.create_enemy(str(ed["def_key"]))
+		e.pos = ed.get("pos", Vector2.ZERO)
+		e.heading = float(ed.get("heading", 0.0))
+		var ehp: Dictionary = ed.get("comp_hp", {})
+		for c in ehp:
+			e.comp_hp[c] = float(ehp[c])
+		e.alive = bool(ed.get("alive", true))
+		e.crew_health = float(ed.get("crew_health", 1.0))
+		e.crew_experience = float(ed.get("crew_experience", 0.0))
+		enemies.append(e)
+	traders.clear()
+	for td in d.get("traders", []):
+		if not (td is Dictionary):
+			continue
+		var t := ShipSim.create_trader(str(td["def_key"]))
+		t.pos = td.get("pos", Vector2.ZERO)
+		t.heading = float(td.get("heading", 0.0))
+		var thp: Dictionary = td.get("comp_hp", {})
+		for c in thp:
+			t.comp_hp[c] = float(thp[c])
+		t.alive = bool(td.get("alive", true))
+		traders.append(t)
 
 func alive_enemies() -> Array:
 	var out := []

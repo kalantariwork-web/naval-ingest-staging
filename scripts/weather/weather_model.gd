@@ -73,3 +73,11 @@ func update(game_seconds: float) -> void:
 			_strength_target = _roll_strength(weather_key)
 			if weather_key == "storm":
 				wind_strength = maxf(wind_strength, 0.85)
+
+func warning() -> String:
+	if _weather_timer <= 30.0:
+		return "وضعیت آب‌وهوا به‌زودی تغییر می‌کند."
+	return ""
+
+func warning_text() -> String:
+	return warning()

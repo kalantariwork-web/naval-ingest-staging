@@ -89,6 +89,7 @@ var crew_xp: float:
 	set(value):
 		crew_experience = value
 var crew_complement := 0
+var crew_capacity := 0
 ## نام‌های جایگزین برای روحیه، مهارت و سلامتی خدمه.
 var morale: float:
 	get:
@@ -317,6 +318,7 @@ static func create_enemy(enemy_key: String, p_id: String = "", level: int = 1, p
 	sim.mass = float(def.get("mass", 40.0))
 	sim.turning_speed_deg = float(def.get("turning_speed", 10.0))
 	sim.crew = int(def.get("crew", 6))
+	sim.crew_capacity = int(def.get("crew_capacity", def.get("crew", 6)))
 	sim.crew_counts = {"captain": 0, "sailor": sim.crew, "oarsman": sim.crew, "gunner": sim.crew, "repairer": 0, "marine": sim.crew, "firefighter": 0}
 	sim.oarsmen = sim.crew
 	sim.gunners = sim.crew
@@ -365,6 +367,7 @@ static func create_trader(trader_key: String, p_id: String = "", mission_key: St
 	sim.width = float(def.get("width", 6.5))
 	sim.mast_h = float(def.get("mast_h", 15.0))
 	sim.crew = int(def.get("crew", 20))
+	sim.crew_capacity = int(def.get("crew_capacity", def.get("crew", 20)))
 	var hull: float = float(def.get("hull_hp", 2000.0))
 	sim.comp_max = {"hull": hull}
 	var comp_def: Dictionary = def.get("components", {})
@@ -516,11 +519,18 @@ func gain_crew_experience(amount: float) -> void:
 	crew_skill = 1.0 + minf(0.5, crew_experience / 1000.0)
 
 func crew_total_ratio() -> float:
-	if crew_complement <= 0:
-		crew_complement = max(1, crew)
-	if crew_complement <= 0:
+	var denom := 0
+	if crew_capacity > 0:
+		denom = crew_capacity
+	elif crew_complement > 0:
+		denom = crew_complement
+	else:
+		denom = max(1, crew)
+	if denom <= 0:
+		denom = max(1, crew)
+	if denom <= 0:
 		return 1.0
-	return clampf(float(crew) / float(crew_complement), 0.0, 1.0)
+	return clampf(float(crew) / float(denom), 0.0, 1.0)
 
 func repairer_ratio() -> float:
 	if crew <= 0:

@@ -73,6 +73,15 @@ static func _has_legacy_ids(d: Dictionary) -> bool:
 	return false
 
 
+static func autosave(state: GameState, path: String = DEFAULT_PATH) -> bool:
+	return save_state(state, path)
+
+static func save_game(state: GameState, path: String = DEFAULT_PATH) -> bool:
+	return save_state(state, path)
+
+static func load_game(path: String = DEFAULT_PATH, p_backup_path: String = "") -> GameState:
+	return load_state(path, p_backup_path)
+
 static func has_save(path: String = DEFAULT_PATH) -> bool:
 	return FileAccess.file_exists(path)
 

@@ -20,6 +20,7 @@ var current_mission_id := ""
 var active_ship_id := ""
 ## گزارش مهاجرت ذخیره‌های قدیمی (شناسه‌های تبدیل‌شده یا ناشناخته).
 var migration_report: Array = []
+var voyage: Dictionary = {}
 
 
 static func new_game() -> GameState:
@@ -172,6 +173,33 @@ func build_ship(ship_class: String, ship_name: String = "") -> Dictionary:
 
 func shipyard_level_required(ship_class: String) -> int:
 	return GameData.shipyard_required_level(ship_class)
+
+func can_upgrade_ship(ship_id: String, amount: float = 0.1) -> bool:
+	if not ships.has(ship_id):
+		return false
+	var cls := GameData.resolve_ship_class(str(ships[ship_id]["class"]))
+	if harbor.building_level("shipyard") < GameData.shipyard_required_level(cls):
+		return false
+	var cost := {"coin": int(ceil(amount * 500.0)), "wood": int(ceil(amount * 20.0))}
+	return harbor.can_afford(cost)
+
+func upgrade_ship(ship_id: String, amount: float = 0.1) -> Dictionary:
+	if not ships.has(ship_id):
+		return {"ok": false, "reason": "کشتی نامعتبر"}
+	var cls := GameData.resolve_ship_class(str(ships[ship_id]["class"]))
+	if harbor.building_level("shipyard") < GameData.shipyard_required_level(cls):
+		return {"ok": false, "reason": "سطح کشتی‌سازی کافی نیست"}
+	var cost := {"coin": int(ceil(amount * 500.0)), "wood": int(ceil(amount * 20.0))}
+	if not harbor.spend(cost):
+		return {"ok": false, "reason": "منابع کافی نیست", "cost": cost}
+	var cur := float(ships[ship_id].get("upgrade", 1.0))
+	ships[ship_id]["upgrade"] = cur + amount
+	# اجزا کمی افزایش می‌یابند
+	var comps: Dictionary = ships[ship_id].get("components", {})
+	for c in comps:
+		comps[c] = float(comps[c]) * (1.0 + amount * 0.5)
+	ships[ship_id]["components"] = comps
+	return {"ok": true, "reason": "", "ship_id": ship_id, "upgrade": ships[ship_id]["upgrade"], "cost": cost}
 
 
 func casualties(ship_id: String) -> Dictionary:
@@ -640,6 +668,7 @@ func to_dict() -> Dictionary:
 		"ships": ships.duplicate(true),
 		"ship_order": ship_ids(),
 		"active_ship_id": active_ship_id,
+		"voyage": voyage.duplicate(true),
 		"reward_transactions": reward_transactions.duplicate(true),
 		"captured_ships": captured_ships.duplicate(true),
 		"looted_traders": looted_traders.duplicate(true),
@@ -697,6 +726,8 @@ func attack_trader() -> void:
 static func migrate_save_dict(d: Dictionary) -> Dictionary:
 	var out: Dictionary = d.duplicate(true)
 	var report: Array = []
+	if out.get("voyage") is Dictionary:
+		out["voyage"] = (out.get("voyage") as Dictionary).duplicate(true)
 	if out.get("migration_report") is Array:
 		for r in out.get("migration_report", []):
 			report.append(str(r))
@@ -740,6 +771,8 @@ static func migrate_save_dict(d: Dictionary) -> Dictionary:
 		s["crew"] = crew_in.duplicate()
 		var losses_in: Dictionary = s.get("crew_losses", {}) if s.get("crew_losses") is Dictionary else {}
 		s["crew_losses"] = losses_in.duplicate()
+		s["crew_experience"] = float(s.get("crew_experience", 0.0))
+		s["crew_health"] = float(s.get("crew_health", 1.0))
 		var eq_in: Dictionary = s.get("equipment", {}) if s.get("equipment") is Dictionary else {}
 		s["equipment"] = eq_in.duplicate()
 		s["id"] = str(s.get("id", sid))
@@ -795,6 +828,8 @@ static func from_dict(d: Dictionary) -> GameState:
 		if crew_in.is_empty():
 			crew_in = GameData.default_crew_counts(cls)
 		var losses_in: Dictionary = s.get("crew_losses", {}) if s.get("crew_losses") is Dictionary else {}
+		var crew_exp := float(s.get("crew_experience", 0.0))
+		var crew_hp := float(s.get("crew_health", 1.0))
 		gs.ships[str(sid)] = {
 			"id": str(s.get("id", sid)),
 			"class": cls,
@@ -804,9 +839,14 @@ static func from_dict(d: Dictionary) -> GameState:
 			"load": {"food": max(0, int(load_in.get("food", 0))), "water": max(0, int(load_in.get("water", 0)))},
 			"crew": crew_in.duplicate(),
 			"crew_losses": losses_in.duplicate(),
+			"crew_experience": crew_exp,
+			"crew_health": crew_hp,
 			"equipment": (s.get("equipment", {}) as Dictionary).duplicate() if s.get("equipment") is Dictionary else {},
 		}
 	gs.active_ship_id = str(d.get("active_ship_id", ""))
+	var v = d.get("voyage", {})
+	if v is Dictionary:
+		gs.voyage = (v as Dictionary).duplicate(true)
 	if not gs.ships.has(gs.active_ship_id) and gs.ships.size() > 0:
 		gs.active_ship_id = gs.ship_ids()[0]
 	# سفر نیمه‌کاره ذخیره نمی‌شود؛ بازگشت به بندر با آخرین وضعیت ذخیره‌شده.

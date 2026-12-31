@@ -53,6 +53,11 @@ static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strengt
 	var hull := sim.hull_ratio()
 	var etype := _enemy_type(sim)
 	var retreating := sim.ai_retreating
+	# اگر دشمن کشتی بسیار قوی‌تری ببیند، فرار می‌کند و نزدیک نمی‌شود.
+	var _sim_hull := float(sim.comp_max.get("hull", 0.0))
+	var _target_hull := float(target.comp_max.get("hull", 0.0)) if target != null else 0.0
+	if _sim_hull > 0.0 and _target_hull > _sim_hull * 2.0 and etype in ["fast_rowboat", "fire_ship"]:
+		retreating = true
 	# تسلیم در سلامتی بسیار کم (فرمانده تسلیم نمی‌شود).
 	if hull < 0.08 and etype != "commander_ship":
 		out["state"] = STATE_SURRENDER

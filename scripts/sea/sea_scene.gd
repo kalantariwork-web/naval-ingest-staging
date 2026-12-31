@@ -9,6 +9,8 @@ var _boarding_attacker_start := Vector3.ZERO
 var _boarding_defender_pos := Vector3.ZERO
 var _boarding_attacker_fwd := Vector3.FORWARD
 var _boarding_defender_fwd := Vector3.FORWARD
+var _boarding_hook: Node3D = null
+var _boarding_rope: MeshInstance3D = null
 var _camera: Camera3D = null
 var _env: WorldEnvironment = null
 var _sun: DirectionalLight3D = null
@@ -20,6 +22,14 @@ var _cam_orbit := CameraOrbit.new()
 var _cam_look := Vector3.ZERO
 var _cam_touch_index := -1
 var _cam_mouse_button := 0
+var _cam_zoom := 1.0
+var _pinch_touch_index := -1
+var _pinch_start_dist := 0.0
+var _pinch_start_zoom := 1.0
+var _cam_user_orbited := false
+var _cam_reset_timer := 0.0
+var _touch_positions: Dictionary = {}
+var _pinch_active := false
 var _last_touch_msec := -100000
 var _time := 0.0
 var _clouds: Array = []
@@ -229,6 +239,45 @@ func start_boarding_visual(attacker: ShipSim, defender: ShipSim, captured: bool)
 	_boarding_defender_pos = Vector3(defender.pos.x, 1.0, defender.pos.y)
 	_boarding_attacker_fwd = Vector3(cos(attacker.heading), 0.0, sin(attacker.heading))
 	_boarding_defender_fwd = Vector3(cos(defender.heading), 0.0, sin(defender.heading))
+	# قلاب و طناب بین دو کشتی (اتصال به تجهیز قلاب‌انداز)
+	var hook_node := Node3D.new()
+	hook_node.name = "GrappleHook"
+	var hook_mesh := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.18
+	hm.bottom_radius = 0.08
+	hm.height = 1.2
+	hm.radial_segments = 6
+	hm.rings = 1
+	hook_mesh.mesh = hm
+	hook_mesh.material_override = MeshKit.material(Color(0.35, 0.30, 0.25), 0.8)
+	hook_mesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	hook_node.add_child(hook_mesh)
+	var a_pos := Vector3(attacker.pos.x, 1.2, attacker.pos.y) + _boarding_attacker_fwd * (attacker.length * 0.5)
+	hook_node.position = a_pos
+	add_child(hook_node)
+	_boarding_hook = hook_node
+	# طناب
+	var rope := MeshInstance3D.new()
+	var rcyl := CylinderMesh.new()
+	rcyl.top_radius = 0.06
+	rcyl.bottom_radius = 0.06
+	rcyl.height = 1.0
+	rcyl.radial_segments = 4
+	rcyl.rings = 1
+	rope.mesh = rcyl
+	var rmat := MeshKit.material(Color(0.55, 0.45, 0.30), 1.0)
+	rope.material_override = rmat
+	var d_pos := Vector3(defender.pos.x, 1.2, defender.pos.y) - _boarding_defender_fwd * (defender.length * 0.5)
+	var mid := (a_pos + d_pos) * 0.5
+	rope.position = mid
+	var dir := d_pos - a_pos
+	if dir.length() > 0.01:
+		rope.scale = Vector3(1.0, dir.length(), 1.0)
+		rope.look_at(d_pos, Vector3.UP)
+		rope.rotation_degrees.x += 90.0
+	add_child(rope)
+	_boarding_rope = rope
 	var a_count := clampi(attacker.marines if attacker.marines > 0 else attacker.crew, 1, 8)
 	var d_count := clampi(defender.marines if defender.marines > 0 else defender.crew, 1, 8)
 	var mat_a := MeshKit.material(Color(0.25, 0.55, 0.90), 1.0)
@@ -272,6 +321,12 @@ func _clear_boarding_soldiers() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	_boarding_soldiers.clear()
+	if is_instance_valid(_boarding_hook):
+		_boarding_hook.queue_free()
+	_boarding_hook = null
+	if is_instance_valid(_boarding_rope):
+		_boarding_rope.queue_free()
+	_boarding_rope = null
 
 
 func _build_fx() -> void:
@@ -364,6 +419,7 @@ func _process(delta: float) -> void:
 	if not session.finished:
 		session.update(delta)
 	_apply_weather_visuals(session.weather.weather_key)
+	_cam_reset_timer = maxf(0.0, _cam_reset_timer - delta)
 	# Auto Quality بر اساس FPS (با تأخیر داخل update_auto)
 	if _quality != null:
 		var _prev_lvl := _quality.level
@@ -472,8 +528,8 @@ func _camera_base() -> Dictionary:
 	var slen: float = float(_player_view.ship_length())
 	var fwd := Vector3(cos(sim.heading), 0.0, sin(sim.heading))
 	var right := Vector3(fwd.z, 0.0, -fwd.x)
-	var dist := 24.0 + slen * 0.68
-	var height := 13.0 + slen * 0.48
+	var dist := (24.0 + slen * 0.68) * _cam_zoom
+	var height := (13.0 + slen * 0.48) * _cam_zoom
 	var side := 5.0 + slen * 0.12
 	var base_h := -fwd * dist + right * side
 	var horiz := Vector2(base_h.x, base_h.z).length()
@@ -485,9 +541,12 @@ func _camera_base() -> Dictionary:
 func orbit_camera(dx: float, dy: float) -> void:
 	if _player_view == null or session == null:
 		return
+	_cam_user_orbited = true
 	_cam_orbit.orbit(dx, dy, float(_camera_base()["elevation"]))
 func reset_camera() -> void:
 	_cam_orbit.reset()
+	_cam_user_orbited = false
+	_cam_reset_timer = 2.0
 func cam_forward_angle() -> float:
 	if session == null:
 		return 0.0
@@ -523,6 +582,53 @@ func _is_camera_zone(pos: Vector2) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if session == null or _player_view == null or session.paused:
 		return
+	# ردیابی لمس‌ها برای زوم دو انگشتی
+	if event is InputEventScreenTouch:
+		var _st := event as InputEventScreenTouch
+		if _st.pressed:
+			_touch_positions[_st.index] = _st.position
+		else:
+			_touch_positions.erase(_st.index)
+	if event is InputEventScreenDrag:
+		var _sd := event as InputEventScreenDrag
+		if _touch_positions.has(_sd.index):
+			_touch_positions[_sd.index] = _sd.position
+	if _touch_positions.size() == 2:
+		var _keys := _touch_positions.keys()
+		var _d := (_touch_positions[_keys[0]] as Vector2).distance_to(_touch_positions[_keys[1]] as Vector2)
+		if not _pinch_active:
+			_pinch_active = true
+			_pinch_start_dist = _d
+			_pinch_start_zoom = _cam_zoom
+		elif _pinch_start_dist > 1.0:
+			_cam_zoom = clampf(_pinch_start_zoom * (_pinch_start_dist / _d), 0.5, 2.0)
+		return
+	else:
+		_pinch_active = false
+	# زوم با چرخ ماوس
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_cam_zoom = clampf(_cam_zoom - 0.1, 0.5, 2.0)
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_cam_zoom = clampf(_cam_zoom + 0.1, 0.5, 2.0)
+			return
+	# زوم دو انگشتی روی موبایل
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			if _cam_touch_index != -1 and _pinch_touch_index == -1 and st.index != _cam_touch_index:
+				_pinch_touch_index = st.index
+				_pinch_start_zoom = _cam_zoom
+				# فاصلهٔ اولیه محاسبه در اولین drag
+		elif not st.pressed and st.index == _pinch_touch_index:
+			_pinch_touch_index = -1
+	if event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if _pinch_touch_index != -1 and sd.index == _pinch_touch_index:
+			# نیاز به موقعیت دوم: از viewport touches نمی‌توان خواند؛ تقریب با relative
+			pass
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		_last_touch_msec = Time.get_ticks_msec()
@@ -595,11 +701,31 @@ func _update_camera(delta: float, snap: bool) -> void:
 	var sim: ShipSim = session.player
 	var base := _camera_base()
 	var p := Vector3(sim.pos.x, 0.0, sim.pos.y)
-	var elev := _cam_orbit.elevation(float(base["elevation"]))
+	# تنظیم خودکار زاویه در نبرد (فقط اگر بازیکن چرخانده نباشد)
+	if _cam_reset_timer <= 0.0 and not _cam_user_orbited and session != null and session.player != null and session.player.alive:
+		var _nearest = session.nearest_alive_enemy() if session.has_method("nearest_alive_enemy") else null
+		if _nearest != null and is_instance_valid(_nearest):
+			var _to: Vector2 = _nearest.pos - session.player.pos
+			var _desired_yaw := wrapf(atan2(_to.y, _to.x) - session.player.heading, -PI, PI)
+			_cam_orbit.yaw_offset = lerpf(_cam_orbit.yaw_offset, _desired_yaw, 0.03)
+	# نمای هوایی در بمباران بالن
+	var _base_elev := float(base["elevation"])
+	if not _balloon_visuals.is_empty():
+		_base_elev = maxf(_base_elev, 1.05)
+	var elev := _cam_orbit.elevation(_base_elev)
 	var az := float(base["azimuth"]) + _cam_orbit.yaw_offset
 	var radius: float = float(base["radius"])
 	var horiz_r := radius * cos(elev)
 	var want := p + Vector3(cos(az) * horiz_r, radius * sin(elev), sin(az) * horiz_r)
+	# جلوگیری از ورود دوربین به داخل کشتی یا زیر آب
+	if want.y < 0.8:
+		want.y = 0.8
+	var _min_dist := float(sim.length) * 0.5 + 6.0
+	var _horiz := Vector2(want.x - p.x, want.z - p.z)
+	if _horiz.length() < _min_dist and _horiz.length() > 0.001:
+		_horiz = _horiz.normalized() * _min_dist
+		want.x = p.x + _horiz.x
+		want.z = p.z + _horiz.y
 	var cam_fwd := Vector3(-cos(az), 0.0, -sin(az))
 	var look_want := Vector3(sim.pos.x, 0.0, sim.pos.y) + cam_fwd * float(base["ahead"]) + Vector3(0.0, 0.4, 0.0)
 	if snap or not _cam_ready:

@@ -535,6 +535,16 @@ func _build_missions_panel() -> Control:
 	var p := UiKit.panel()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.size_flags_stretch_ratio = 1.0
+	var parchment := load("res://assets/ui/schriftrolle_offen.png")
+	if parchment != null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = parchment
+		sb.texture_margin_left = 16
+		sb.texture_margin_top = 16
+		sb.texture_margin_right = 16
+		sb.texture_margin_bottom = 16
+		p.add_theme_stylebox_override("panel", sb)
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var v := UiKit.vbox(6)
 	p.add_child(v)
 	v.add_child(UiKit.label("مأموریت‌ها", 19, UiKit.COL_GOLD))

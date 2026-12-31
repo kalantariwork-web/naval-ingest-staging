@@ -81,7 +81,7 @@ func _refresh() -> void:
 		_lbl_speed.text = "سرعت: %.1f گره (عقب)  |  بادبان: %d٪  |  چرخش: %d درجه/ثانیه" % [absf(sim.speed_kn), sail_pct, int(round(sim.turn_rate_deg_per_sec()))]
 	else:
 		_lbl_speed.text = "سرعت: %.1f گره  |  بادبان: %d٪  |  چرخش: %d درجه/ثانیه" % [sim.speed_kn, sail_pct, int(round(sim.turn_rate_deg_per_sec()))]
-	_lbl_clock.text = "زمان سفر: %.1f دقیقه" % (session.elapsed_game_seconds / 60.0)
+	_lbl_clock.visible = false
 	var left := session.estimated_supplies_left()
 	_lbl_supplies.text = "آذوقه باقی‌مانده: غذا %d از %d  |  آب %d از %d" % [
 		int(left["food"]), int(session.supplies_loaded.get("food", 0)),
@@ -365,8 +365,7 @@ func _show_result() -> void:
 	for k in r.get("enemies_sunk", []):
 		sunk_names.append(str(GameData.ENEMIES.get(str(k), {}).get("name_fa", str(k))))
 	var lines := []
-	lines.append("زمان سفر: %.1f دقیقه (زمان بازی)  |  دشمنان غرق‌شده: %s" % [
-		float(r.get("elapsed_minutes", 0.0)), "، ".join(sunk_names) if sunk_names.size() > 0 else "هیچ"])
+	lines.append("دشمنان غرق‌شده: %s" % ("، ".join(sunk_names) if sunk_names.size() > 0 else "هیچ"))
 	if int(r.get("player_shots", 0)) > 0:
 		lines.append("شلیک تو: %d اصابت از %d شلیک (%d٪)" % [
 			int(r.get("player_hits", 0)), int(r.get("player_shots", 0)),

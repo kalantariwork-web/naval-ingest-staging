@@ -136,6 +136,13 @@ func _build() -> void:
 	_lbl_ship = UiKit.label("", 17, UiKit.COL_GOLD)
 	sl.add_child(_lbl_ship)
 	var hrow := UiKit.hbox(8)
+	var shield_icon := TextureRect.new()
+	shield_icon.texture = load("res://assets/ui/shield-icon1.png")
+	shield_icon.custom_minimum_size = Vector2(24, 24)
+	shield_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shield_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shield_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hrow.add_child(shield_icon)
 	hrow.add_child(UiKit.label("بدنه", 14, UiKit.COL_TEXT))
 	_bar_hull = UiBar.new(UiKit.COL_GOOD, 15.0)
 	hrow.add_child(_bar_hull)

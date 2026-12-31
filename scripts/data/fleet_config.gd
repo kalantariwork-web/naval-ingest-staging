@@ -16,7 +16,7 @@ const LEGACY_SHIP_IDS := {
 ## اگر شناسه‌ای ناشناخته بود، کشتی ناپدید نشود و به ضعیف‌ترین رده هم نیفتد.
 const UNKNOWN_SHIP_FALLBACK := "ship_steamboat"
 
-const SHIP_ICON_DIR := "res://assets/icons/ships/"
+const SHIP_ICON_DIR := "res://assets/ui/ships/"
 
 ## زره‌ها: کاهش آسیب و جریمه سرعت و چابکی (از GameData هم قابل دسترسی).
 const ARMOR_REDUCTION := {
@@ -34,7 +34,7 @@ const SHIPS := {
 	"ship_steamboat": {
 		"name_fa": "کشتی بخار",
 		"rank": 1,
-		"icon": "res://assets/icons/ships/ship_steamboat.png",
+		"icon": "res://assets/ui/ships/ship_steamboat.png",
 		"golden_shield": true,
 		"role_fa": "قوی‌ترین؛ چند سلاح سنگین با شلیک اصلی ۵۰۰",
 		"health_hp": 4000.0,
@@ -77,7 +77,7 @@ const SHIPS := {
 	"ship_ballista": {
 		"name_fa": "کشتی بالستیک",
 		"rank": 2,
-		"icon": "res://assets/icons/ships/ship_ballista.png",
+		"icon": "res://assets/ui/ships/ship_ballista.png",
 		"golden_shield": false,
 		"role_fa": "برد زیاد، بارگذاری متوسط، نفوذ بالا به بدنه و دکل",
 		"health_hp": 2800.0,
@@ -120,7 +120,7 @@ const SHIPS := {
 	"ship_catapult": {
 		"name_fa": "کشتی منجنیق",
 		"rank": 3,
-		"icon": "res://assets/icons/ships/ship_catapult.png",
+		"icon": "res://assets/ui/ships/ship_catapult.png",
 		"golden_shield": false,
 		"role_fa": "محدوده‌ای و آتش‌زا؛ بارگذاری کندتر",
 		"health_hp": 2000.0,
@@ -163,7 +163,7 @@ const SHIPS := {
 	"ship_rocketship": {
 		"name_fa": "کشتی راکتی",
 		"rank": 4,
-		"icon": "res://assets/icons/ships/ship_rocketship.png",
+		"icon": "res://assets/ui/ships/ship_rocketship.png",
 		"golden_shield": false,
 		"role_fa": "سریع و ضربه‌ای؛ رگبار ۴ راکت ۶۰ تایی (جمع ۲۴۰)، مهمات کم",
 		"health_hp": 1200.0,
@@ -207,7 +207,7 @@ const SHIPS := {
 	"ship_ram": {
 		"name_fa": "کشتی دژکوب",
 		"rank": 5,
-		"icon": "res://assets/icons/ships/ship_ram.png",
+		"icon": "res://assets/ui/ships/ship_ram.png",
 		"golden_shield": false,
 		"role_fa": "ضعیف‌ترین؛ برخورد مستقیم از جلو ۱۲۰۰، برخورد از پهلو خیلی کمتر",
 		"health_hp": 800.0,
@@ -319,7 +319,7 @@ const TRADER_SHIPS := {
 		"name_fa": "کشتی تجاری بی‌طرف",
 		"role": "trader",
 		"badge_fa": "تجاری بی‌طرف — نه دشمن",
-		"icon": "res://assets/icons/ships/ship_catapult.png",
+		"icon": "res://assets/ui/ships/ship_catapult.png",
 		"health_hp": 2000.0,
 		"hull_hp": 2000.0,
 		"armor": "wood",

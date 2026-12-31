@@ -222,7 +222,7 @@ func test_new_game_has_five_player_ships_in_power_order() -> void:
 func test_ship_icons_exist_load_and_are_256() -> void:
 	for cls in GameData.SHIP_ORDER:
 		var path := ShipIcons.icon_path(cls)
-		check_eq(path, "res://assets/icons/ships/%s.png" % cls, "مسیر آیکون %s" % cls)
+		check_eq(path, "res://assets/ui/ships/%s.png" % cls, "مسیر آیکون %s" % cls)
 		check(FileAccess.file_exists(path), "فایل آیکون %s هست" % cls)
 		var img := Image.new()
 		check_eq(img.load(ProjectSettings.globalize_path(path)), OK, "تصویر %s خوانده شد" % cls)

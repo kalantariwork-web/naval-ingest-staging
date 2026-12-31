@@ -9,10 +9,10 @@ func test_icon_files_exist_for_all_sent_icons() -> void:
 
 
 func test_icon_mapping_matches_game_resources() -> void:
-	check_eq(ResourceIcons.icon_file("coin"), "gold", "سکه با آیکون طلا")
-	check_eq(ResourceIcons.icon_file("sulfur"), "sulfur", "گوگرد با آیکون گوگرد")
-	check_eq(ResourceIcons.icon_file("crystal"), "glass", "کریستال با آیکون شیشه")
-	check_eq(ResourceIcons.icon_file("wood"), "wood", "چوب با آیکون چوب")
+	check_eq(ResourceIcons.icon_file("coin"), "icon_gold", "سکه با آیکون طلا")
+	check_eq(ResourceIcons.icon_file("sulfur"), "icon_sulfur", "گوگرد با آیکون گوگرد")
+	check_eq(ResourceIcons.icon_file("crystal"), "icon_glass", "کریستال با آیکون شیشه")
+	check_eq(ResourceIcons.icon_file("wood"), "icon_wood_15x19", "چوب با آیکون چوب")
 	for r in ["coin", "sulfur", "crystal", "wood"]:
 		var tex := ResourceIcons.texture(str(r))
 		check(tex != null, "بافت آیکون منبع %s بارگذاری شد" % str(r))

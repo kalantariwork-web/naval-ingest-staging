@@ -4,15 +4,15 @@ extends RefCounted
 ## و منابع بدون آیکون فعلاً با متن می‌مانند.
 ## فایل‌های اصلی GIF در assets/icons/ هستند؛ Godot تصویر PNG هم‌طرح همان آیکون را import می‌کند.
 
-const ICON_DIR := "res://assets/icons/"
+const ICON_DIR := "res://assets/ui/"
 
 ## منابع بازی که آیکون دارند → نام فایل آیکون (gold, sulfur, glass, wood, marble).
 ## «مرمر» در بازی منبع نیست و فقط فایل آیکونش در assets/icons/ نگه داشته شده است.
 const ICON_FILES := {
-	"coin": "gold",
-	"sulfur": "sulfur",
-	"crystal": "glass",
-	"wood": "wood",
+	"coin": "icon_gold",
+	"sulfur": "icon_sulfur",
+	"crystal": "icon_glass",
+	"wood": "icon_wood_15x19",
 }
 
 

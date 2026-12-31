@@ -43,6 +43,7 @@ const SUITES := [
 	preload("res://tests/test_graphics_quality.gd"),
 	preload("res://tests/test_quality_apply.gd"),
 	preload("res://tests/test_material_library_loads.gd"),
+	preload("res://tests/test_contact_shadow_fog.gd"),
 	preload("res://tests/test_ui_small_screen.gd"),
 	preload("res://tests/test_audio_quiet.gd"),
 	preload("res://tests/test_mission_waves.gd"),

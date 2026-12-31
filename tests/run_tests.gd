@@ -52,6 +52,7 @@ const SUITES := [
 	preload("res://tests/test_settings_persist.gd"),
 	preload("res://tests/test_android_compat.gd"),
 	preload("res://tests/test_ui_assets.gd"),
+	preload("res://tests/test_old_save_migration.gd"),
 	preload("res://tests/test_ui_small_screen.gd"),
 	preload("res://tests/test_audio_quiet.gd"),
 	preload("res://tests/test_mission_waves.gd"),

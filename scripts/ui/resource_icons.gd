@@ -56,7 +56,7 @@ static func chip(resource: String, amount: int) -> Control:
 	var icon := TextureRect.new()
 	icon.name = "Icon"
 	icon.texture = tex
-	icon.custom_minimum_size = Vector2(24, 24)
+	icon.custom_minimum_size = Vector2(40, 40)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

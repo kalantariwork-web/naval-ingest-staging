@@ -138,7 +138,7 @@ func _build() -> void:
 	var hrow := UiKit.hbox(8)
 	var shield_icon := TextureRect.new()
 	shield_icon.texture = load("res://assets/ui/shield-icon1.png")
-	shield_icon.custom_minimum_size = Vector2(24, 24)
+	shield_icon.custom_minimum_size = Vector2(40, 40)
 	shield_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shield_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	shield_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

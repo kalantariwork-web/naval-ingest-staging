@@ -31,7 +31,7 @@ func test_old_save_migrates_once() -> void:
 		return
 	var sid0 := loaded.active_ship_id
 	check(str(loaded.ships[sid0]["class"]) == "ship_steamboat", "کشتی قدیمی به شناسهٔ جدید منتقل شد")
-	check(str(loaded.ships[sid0]["equipment"].get("foo", 0)) == "1", "تجهیزات حفظ شد")
+	check_near(float(loaded.ships[sid0]["equipment"].get("foo", 0)), 1.0, 0.001, "تجهیزات حفظ شد")
 	check_near(float(loaded.ships[sid0]["crew_experience"]), 5.0, 0.001, "پیشرفت حفظ شد")
 	check(FileAccess.file_exists(BACKUP_PATH), "پشتیبان گرفته شد")
 	_cleanup()

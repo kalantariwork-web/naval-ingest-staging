@@ -223,15 +223,32 @@ func advance_wave() -> void:
 func next_wave() -> void:
 	advance_wave()
 
+func repair_cost(component: String = "hull", amount: float = 10.0) -> Dictionary:
+	var rate := 2.0
+	match component:
+		"sail", "mast", "rudder":
+			rate = 3.0
+		"weapon", "deck":
+			rate = 4.0
+		"magazine":
+			rate = 5.0
+	return {"coin": int(ceil(amount * rate)), "component": component, "amount": amount}
+
 func repair_between_waves(component: String = "hull", amount: float = 10.0) -> Dictionary:
 	if not between_waves:
 		return {"ok": false, "reason": "بین موج‌ها نیست"}
 	if player == null:
 		return {"ok": false, "reason": "کشتی نامعتبر"}
+	var cost := repair_cost(component, amount)
+	var money_cost := {"coin": int(cost.get("coin", 0))}
+	if state != null and state.harbor != null:
+		if not state.harbor.can_afford(money_cost):
+			return {"ok": false, "reason": "سکه کافی نیست", "cost": cost}
+		state.harbor.spend(money_cost)
 	var mx := player.max_component_hp(component)
 	var before: float = float(player.comp_hp.get(component, 0.0))
 	player.comp_hp[component] = clampf(float(before) + amount, 0.0, mx)
-	return {"ok": true, "reason": "", "component": component, "before": before, "after": player.comp_hp[component]}
+	return {"ok": true, "reason": "", "component": component, "before": before, "after": player.comp_hp[component], "cost": cost}
 
 func repair_ship(component: String = "hull", amount: float = 10.0) -> Dictionary:
 	return repair_between_waves(component, amount)
@@ -691,6 +708,10 @@ func resolve_boarding(attacker, defender) -> Dictionary:
 		d.crew_counts["marine"] = d.marines
 	a.crew_casualties["marine"] = int(a.crew_casualties.get("marine", 0)) + a_loss
 	d.crew_casualties["marine"] = int(d.crew_casualties.get("marine", 0)) + d_loss
+	if a_loss > 0:
+		a.crew_health = maxf(0.0, a.crew_health - 0.05 * float(a_loss) / float(max(1, a.marines + a_loss)))
+	if d_loss > 0:
+		d.crew_health = maxf(0.0, d.crew_health - 0.05 * float(d_loss) / float(max(1, d.marines + d_loss)))
 	var captured := false
 	if attacker_wins:
 		d.captured = true
@@ -887,6 +908,7 @@ func update(dt_real: float) -> void:
 			var damage := hull_max * 0.001 * (game_dt / 60.0)
 			if damage > 0.0:
 				player.apply_damage_to("hull", damage)
+			player.crew_health = maxf(0.0, player.crew_health - GameData.CREW_STARVATION_DAMAGE_PER_MINUTE * (game_dt / 60.0))
 		_tick_burns(player, dt_real)
 		_tick_weapons(player, dt_real)
 		_check_phase()
@@ -915,7 +937,12 @@ func update(dt_real: float) -> void:
 			var was_retreat := e.ai_state in ["retreat", "escape"]
 			# هدف دشمن کشتی بازیکن است؛ بدون این خط دشمن هیچ‌وقت شلیک نمی‌کرد.
 			e.target = player if player.alive else null
-			var d := EnemyAI.decide(e, player, weather.wind_dir, weather.wind_strength, weather.weather_key)
+			var caravan_target: ShipSim = null
+			for t in traders:
+				if t.alive:
+					if caravan_target == null or t.pos.distance_to(e.pos) < caravan_target.pos.distance_to(e.pos):
+						caravan_target = t
+			var d := EnemyAI.decide(e, player, weather.wind_dir, weather.wind_strength, weather.weather_key, caravan_target)
 			e.ai_state = str(d["state"])
 			e.ai_retreating = bool(d["retreating"])
 			e.sail_deployed = bool(d["sail"])
@@ -1279,6 +1306,8 @@ func _finish(p_outcome: String) -> void:
 	var captured_ships := []
 	trader_loot.clear()
 	if state != null:
+		if p_outcome == "victory" and player != null:
+			state.apply_crew_experience(player.id, 100.0)
 		for t in traders:
 			if t.surrendered or t.captured:
 				if not state.is_trader_looted(str(t.def_key)):

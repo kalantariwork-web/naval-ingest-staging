@@ -475,13 +475,17 @@ func _update_between_waves_overlay() -> void:
 	v.add_child(Label.new())
 	var title := v.get_child(0) as Label
 	title.text = "فرصت بین موج‌ها: تعمیر و بارگیری"
-	var repair_btn := Button.new()
-	repair_btn.text = "تعمیر بدنه +20"
-	repair_btn.pressed.connect(func() -> void:
+	for comp in ["hull", "sail", "mast", "rudder", "deck", "weapon"]:
+		var btn := Button.new()
+		var cost := 0
 		if session != null:
-			session.repair_between_waves("hull", 20.0)
-	)
-	v.add_child(repair_btn)
+			cost = int(session.repair_cost(comp, 15.0).get("coin", 0))
+		btn.text = "تعمیر %s (+15) — هزینه %d" % [comp, cost]
+		btn.pressed.connect(func() -> void:
+			if session != null:
+				session.repair_between_waves(comp, 15.0)
+		)
+		v.add_child(btn)
 	var reload_btn := Button.new()
 	reload_btn.text = "بارگذاری سلاح‌ها"
 	reload_btn.pressed.connect(func() -> void:

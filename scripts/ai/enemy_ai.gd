@@ -33,7 +33,7 @@ static func _enemy_type(sim: ShipSim) -> String:
 		return ""
 	return str(sim.ship_class if sim.ship_class != "" else sim.def_key)
 
-static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strength: float, _weather_key: String) -> Dictionary:
+static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strength: float, _weather_key: String, caravan: ShipSim = null) -> Dictionary:
 	var out := {
 		"state": STATE_IDLE, "turn": 0.0, "sail": false, "row": false,
 		"retreating": sim.ai_retreating if sim != null else false,
@@ -82,12 +82,17 @@ static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strengt
 				out["state"] = STATE_APPROACH
 				desired_role = atan2(to_target.y, to_target.x)
 		elif etype == "protector":
-			if dist <= 90.0:
+			var focus := target
+			if caravan != null and caravan.alive:
+				focus = caravan
+			var to_focus: Vector2 = focus.pos - sim.pos
+			var dfocus: float = to_focus.length()
+			if dfocus <= 90.0:
 				out["state"] = STATE_DEFEND
-				desired_role = atan2(to_target.y, to_target.x) + deg_to_rad(90.0)
+				desired_role = atan2(to_focus.y, to_focus.x) + deg_to_rad(90.0)
 			else:
 				out["state"] = STATE_APPROACH
-				desired_role = atan2(to_target.y, to_target.x)
+				desired_role = atan2(to_focus.y, to_focus.x)
 		elif etype == "rammer":
 			out["state"] = STATE_APPROACH if dist > weapon_range else STATE_ATTACK
 			desired_role = atan2(to_target.y, to_target.x)

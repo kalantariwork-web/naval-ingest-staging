@@ -262,6 +262,28 @@ const ENEMY_ORDER := ["fast_rowboat", "archer_boat", "heavy_pirate", "heavy_cata
 
 const ENEMY_ROLE_ORDER := ["chaser", "sniper", "protector", "ambusher", "rammer", "fugitive"]
 
+const SHIPYARD_REQUIRED_LEVEL := {
+	"ship_ram": 1,
+	"ship_cannon": 2,
+	"ship_rocketship": 3,
+	"ship_fireship": 2,
+	"ship_boarding": 2,
+}
+
+const SHIP_BUILD_COSTS := {
+	"ship_ram": {"coin": 500, "wood": 20},
+	"ship_cannon": {"coin": 1200, "wood": 40, "sulfur": 10},
+	"ship_rocketship": {"coin": 2000, "wood": 60, "crystal": 5},
+	"ship_fireship": {"coin": 1500, "wood": 50, "sulfur": 20},
+	"ship_boarding": {"coin": 1800, "wood": 55, "cloth": 10},
+}
+
+static func shipyard_required_level(ship_class: String) -> int:
+	return int(SHIPYARD_REQUIRED_LEVEL.get(resolve_ship_class(ship_class), 1))
+
+static func ship_build_cost(ship_class: String) -> Dictionary:
+	return (SHIP_BUILD_COSTS.get(resolve_ship_class(ship_class), {"coin": 1000, "wood": 30}) as Dictionary).duplicate()
+
 const ENEMY_ROLES := {
 	"chaser": "chaser",
 	"sniper": "sniper",
@@ -310,15 +332,18 @@ const FIRE_SPREAD_SPEED := 0.12
 
 ## انواع خدمه و هزینهٔ استخدام با سکه.
 const CREW_TYPES := {
-	"captain": {"name_fa": "ناخدا", "cost": 100, "role": "command"},
-	"sailor": {"name_fa": "ملوان", "cost": 20, "role": "sail"},
-	"oarsman": {"name_fa": "پاروزن", "cost": 15, "role": "rowing"},
-	"gunner": {"name_fa": "توپچی", "cost": 25, "role": "weapon"},
-	"repairer": {"name_fa": "تعمیرکار", "cost": 25, "role": "repair"},
-	"marine": {"name_fa": "سرباز دریایی", "cost": 30, "role": "boarding"},
-	"firefighter": {"name_fa": "آتش‌نشان", "cost": 20, "role": "fire"},
+	"captain": {"name_fa": "ناخدا", "cost": 100, "role": "command", "wage": 5},
+	"sailor": {"name_fa": "ملوان", "cost": 20, "role": "sail", "wage": 1},
+	"oarsman": {"name_fa": "پاروزن", "cost": 15, "role": "rowing", "wage": 1},
+	"gunner": {"name_fa": "توپچی", "cost": 25, "role": "weapon", "wage": 2},
+	"repairer": {"name_fa": "تعمیرکار", "cost": 25, "role": "repair", "wage": 2},
+	"marine": {"name_fa": "سرباز دریایی", "cost": 30, "role": "boarding", "wage": 2},
+	"firefighter": {"name_fa": "آتش‌نشان", "cost": 20, "role": "fire", "wage": 1},
 }
 const CREW_TYPE_ORDER := ["captain", "sailor", "oarsman", "gunner", "repairer", "marine", "firefighter"]
+
+const CREW_EXPERIENCE_PER_LEVEL := 100.0
+const CREW_STARVATION_DAMAGE_PER_MINUTE := 0.001
 
 static func default_crew_counts(ship_class: String) -> Dictionary:
 	var cls := resolve_ship_class(ship_class)

@@ -35,7 +35,7 @@ static func new_game() -> GameState:
 		for c in comp_def:
 			comps[c] = float(comp_def[c])
 		var sid := Ids.new_id("ship")
-		gs.ships[sid] = {"id": sid, "class": cls, "name_fa": str(def["name_fa"]), "components": comps, "upgrade": 1.0, "load": {"food": 0, "water": 0}, "crew": GameData.default_crew_counts(cls), "crew_losses": {}, "equipment": {}}
+		gs.ships[sid] = {"id": sid, "class": cls, "name_fa": str(def["name_fa"]), "components": comps, "upgrade": 1.0, 	"load": {"food": 0, "water": 0}, "crew": GameData.default_crew_counts(cls), "crew_losses": {}, "crew_experience": 0.0, "crew_health": 1.0, "equipment": {}}
 	gs.active_ship_id = gs.ship_ids()[0]
 	return gs
 
@@ -108,6 +108,70 @@ func hire_crew(ship_id: String, crew_type: String, count: int = 1) -> Dictionary
 	c[crew_type] = int(c.get(crew_type, 0)) + count
 	ships[ship_id]["crew"] = c
 	return {"ok": true, "reason": "", "hired": count, "cost": cost}
+
+func crew_experience(ship_id: String) -> float:
+	if not ships.has(ship_id):
+		return 0.0
+	return float(ships[ship_id].get("crew_experience", 0.0))
+
+func crew_health_state(ship_id: String) -> float:
+	if not ships.has(ship_id):
+		return 1.0
+	return float(ships[ship_id].get("crew_health", 1.0))
+
+func crew_wage(ship_id: String) -> int:
+	if not ships.has(ship_id):
+		return 0
+	var c := crew_counts(ship_id)
+	var total := 0
+	for t in c:
+		total += int(c[t]) * int(GameData.CREW_TYPES.get(t, {}).get("wage", 1))
+	return total
+
+func pay_crew_wages(ship_id: String) -> Dictionary:
+	var cost := crew_wage(ship_id)
+	if not harbor.can_afford({"coin": cost}):
+		return {"ok": false, "reason": "سکه کافی نیست", "cost": cost}
+	harbor.spend({"coin": cost})
+	return {"ok": true, "reason": "", "cost": cost}
+
+func apply_crew_experience(ship_id: String, amount: float) -> void:
+	if not ships.has(ship_id):
+		return
+	ships[ship_id]["crew_experience"] = float(ships[ship_id].get("crew_experience", 0.0)) + amount
+
+func apply_crew_health(ship_id: String, amount: float) -> void:
+	if not ships.has(ship_id):
+		return
+	ships[ship_id]["crew_health"] = clampf(float(ships[ship_id].get("crew_health", 1.0)) + amount, 0.0, 1.0)
+
+func can_build_ship(ship_class: String) -> bool:
+	var cls := GameData.resolve_ship_class(ship_class)
+	if not GameData.SHIPS.has(cls):
+		return false
+	if harbor.building_level("shipyard") < GameData.shipyard_required_level(cls):
+		return false
+	return harbor.can_afford(GameData.ship_build_cost(cls))
+
+func build_ship(ship_class: String, ship_name: String = "") -> Dictionary:
+	var cls := GameData.resolve_ship_class(ship_class)
+	if not GameData.SHIPS.has(cls):
+		return {"ok": false, "reason": "کشتی نامعتبر"}
+	if harbor.building_level("shipyard") < GameData.shipyard_required_level(cls):
+		return {"ok": false, "reason": "سطح کشتی‌سازی کافی نیست"}
+	var cost := GameData.ship_build_cost(cls)
+	if not harbor.spend(cost):
+		return {"ok": false, "reason": "منابع کافی نیست", "cost": cost}
+	var sid := Ids.new_id("ship")
+	var def: Dictionary = GameData.SHIPS.get(cls, {})
+	var comps: Dictionary = {}
+	for comp in GameData.COMPONENTS:
+		comps[comp] = float(def.get("hull_hp", 100.0))
+	ships[sid] = {"id": sid, "class": cls, "name_fa": (ship_name if ship_name != "" else str(def["name_fa"])), "components": comps, "upgrade": 1.0, 	"load": {"food": 0, "water": 0}, "crew": GameData.default_crew_counts(cls), "crew_losses": {}, "crew_experience": 0.0, "crew_health": 1.0, "equipment": {}}
+	return {"ok": true, "reason": "", "ship_id": sid, "ship_class": cls, "cost": cost}
+
+func shipyard_level_required(ship_class: String) -> int:
+	return GameData.shipyard_required_level(ship_class)
 
 
 func casualties(ship_id: String) -> Dictionary:

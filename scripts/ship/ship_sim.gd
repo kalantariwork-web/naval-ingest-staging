@@ -82,6 +82,13 @@ var captain := 0
 var crew_morale := 1.0
 var crew_skill := 1.0
 var crew_health := 1.0
+var crew_experience := 0.0
+var crew_xp: float:
+	get:
+		return crew_experience
+	set(value):
+		crew_experience = value
+var crew_complement := 0
 ## نام‌های جایگزین برای روحیه، مهارت و سلامتی خدمه.
 var morale: float:
 	get:
@@ -451,6 +458,9 @@ func weapon_performance_mult() -> float:
 		gunner_ratio = clampf(float(gunners if gunners > 0 else crew) / float(crew), 0.0, 1.0)
 	if gunner_ratio < 1.0:
 		m *= (1.0 + (1.0 - gunner_ratio) * 0.5)
+	var total_ratio := crew_total_ratio()
+	if total_ratio < 1.0:
+		m *= (0.5 + 0.5 * total_ratio)
 	return m
 
 
@@ -483,13 +493,13 @@ func rowing_speed_mult() -> float:
 	if crew <= 0:
 		return 0.0
 	var ratio := clampf(float(oarsmen if oarsmen > 0 else crew) / float(crew), 0.0, 1.0)
-	return ratio * crew_skill * crew_morale * crew_health
+	return ratio * crew_skill * crew_morale * crew_health * crew_total_ratio()
 
 func repair_rate() -> float:
 	if crew <= 0:
 		return 0.0
 	var ratio := clampf(float(repairers) / float(crew), 0.0, 1.0)
-	return ratio * crew_skill * crew_morale * crew_health
+	return ratio * crew_skill * crew_morale * crew_health * crew_total_ratio()
 
 ## نام‌های جایگزین.
 func repair_speed_mult() -> float:
@@ -497,6 +507,20 @@ func repair_speed_mult() -> float:
 
 func repair_mult() -> float:
 	return repair_rate()
+
+func crew_experience_level() -> int:
+	return 1 + int(crew_experience / GameData.CREW_EXPERIENCE_PER_LEVEL)
+
+func gain_crew_experience(amount: float) -> void:
+	crew_experience = maxf(0.0, crew_experience + amount)
+	crew_skill = 1.0 + minf(0.5, crew_experience / 1000.0)
+
+func crew_total_ratio() -> float:
+	if crew_complement <= 0:
+		crew_complement = max(1, crew)
+	if crew_complement <= 0:
+		return 1.0
+	return clampf(float(crew) / float(crew_complement), 0.0, 1.0)
 
 func repairer_ratio() -> float:
 	if crew <= 0:

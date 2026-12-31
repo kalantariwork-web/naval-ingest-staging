@@ -1,23 +1,47 @@
 extends NavTestCase
 
 const ASSET_PATHS := [
-	"res://assets/ui/schriftrolle_offen.gif",
-	"res://assets/ui/icon_gold.gif",
-	"res://assets/ui/icon_sulfur.gif",
-	"res://assets/ui/icon_glass.gif",
-	"res://assets/ui/icon_wood_15x19.gif",
-	"res://assets/ui/icon_worldmap_marble.gif",
-	"res://assets/ui/shield-icon1.gif",
-	"res://assets/ui/shield-icon2.gif",
-	"res://assets/ui/shield-icon3.gif",
-	"res://assets/ui/shield-icon-report.gif",
-	"res://assets/ui/y40_bombardier_faceright.gif",
+	"res://assets/ui/icon_glass.png",
+	"res://assets/ui/icon_gold.png",
+	"res://assets/ui/icon_sulfur.png",
+	"res://assets/ui/icon_wood_15x19.png",
+	"res://assets/ui/icon_worldmap_marble.png",
+	"res://assets/ui/schriftrolle_offen.png",
+	"res://assets/ui/shield-icon1.png",
+	"res://assets/ui/shield-icon2.png",
+	"res://assets/ui/shield-icon3.png",
+	"res://assets/ui/shield-icon-report.png",
+	"res://assets/ui/y40_bombardier_faceright.png",
 	"res://assets/ui/ships/ship_steamboat.png",
 	"res://assets/ui/ships/ship_ballista.png",
 	"res://assets/ui/ships/ship_catapult.png",
 	"res://assets/ui/ships/ship_rocketship.png",
 	"res://assets/ui/ships/ship_ram.png",
 ]
+
+const ALLOWED_UI_FILES := {
+	"res://assets/ui": ["icon_glass.png", "icon_gold.png", "icon_sulfur.png", "icon_wood_15x19.png", "icon_worldmap_marble.png", "schriftrolle_offen.png", "shield-icon1.png", "shield-icon2.png", "shield-icon3.png", "shield-icon-report.png", "y40_bombardier_faceright.png"],
+	"res://assets/ui/ships": ["ship_ballista.png", "ship_catapult.png", "ship_ram.png", "ship_rocketship.png", "ship_steamboat.png"],
+}
+
+const EXPECTED_CRC := {
+	"res://assets/ui/icon_glass.png": 0x206a87dc,
+	"res://assets/ui/icon_gold.png": 0x1c53e02d,
+	"res://assets/ui/icon_sulfur.png": 0xa1781362,
+	"res://assets/ui/icon_wood_15x19.png": 0xae2edfa8,
+	"res://assets/ui/icon_worldmap_marble.png": 0x46d4b91c,
+	"res://assets/ui/schriftrolle_offen.png": 0xb8a59897,
+	"res://assets/ui/shield-icon-report.png": 0x72e54114,
+	"res://assets/ui/shield-icon1.png": 0xcaad9e01,
+	"res://assets/ui/shield-icon2.png": 0xf954f3f1,
+	"res://assets/ui/shield-icon3.png": 0x2dcc29c7,
+	"res://assets/ui/y40_bombardier_faceright.png": 0xe5020d94,
+	"res://assets/ui/ships/ship_ballista.png": 0x5a71807e,
+	"res://assets/ui/ships/ship_catapult.png": 0x84626690,
+	"res://assets/ui/ships/ship_ram.png": 0x16da5f22,
+	"res://assets/ui/ships/ship_rocketship.png": 0xb923351c,
+	"res://assets/ui/ships/ship_steamboat.png": 0x90c31af2,
+}
 
 func test_ui_assets_exist() -> void:
 	for p in ASSET_PATHS:
@@ -83,6 +107,39 @@ func test_real_icon_sizes() -> void:
 		if tex == null:
 			continue
 		check(tex.get_width() == expected[p].x and tex.get_height() == expected[p].y, "real icon size: " + p)
+
+func test_ui_png_crc_matches_real_art() -> void:
+	for p in EXPECTED_CRC:
+		check(FileAccess.file_exists(p), "file exists: " + p)
+		if not FileAccess.file_exists(p):
+			continue
+		var bytes := FileAccess.get_file_as_bytes(p)
+		check(_crc32(bytes) == EXPECTED_CRC[p], "CRC unchanged: " + p)
+
+func _crc32(data: PackedByteArray) -> int:
+	var crc := 0xFFFFFFFF
+	for b in data:
+		crc ^= int(b)
+		for i in 8:
+			if crc & 1:
+				crc = (crc >> 1) ^ 0xEDB88320
+			else:
+				crc >>= 1
+	return crc ^ 0xFFFFFFFF
+
+func test_only_allowed_ui_files() -> void:
+	for d in ALLOWED_UI_FILES:
+		var da := DirAccess.open(d)
+		check(da != null, "dir opens: " + d)
+		if da == null:
+			continue
+		da.list_dir_begin()
+		var name := da.get_next()
+		while name != "":
+			if not name.ends_with(".import") and name != "." and name != ".." and not da.current_is_dir():
+				check(ALLOWED_UI_FILES[d].has(name), "unexpected UI file: " + d + "/" + name)
+			name = da.get_next()
+		da.list_dir_end()
 
 func test_resource_icon_stable() -> void:
 	var a = ResourceIcons.chip("coin", 5)

@@ -34,15 +34,16 @@ func _build() -> void:
 	var hull_col: Color = sim.colors.get("hull", Color(0.45, 0.30, 0.18))
 	var deck_col: Color = sim.colors.get("deck", Color(0.65, 0.50, 0.32))
 	var sail_col: Color = sim.colors.get("sail", Color(0.92, 0.87, 0.72))
-	var m_hull := MeshKit.material(hull_col, 0.90)
-	var m_hull_dark := MeshKit.material(hull_col.darkened(0.40), 0.95)
-	var m_deck := MeshKit.material(deck_col, 0.90)
-	var m_deck_dark := MeshKit.material(deck_col.darkened(0.28), 0.92)
-	var m_mast := MeshKit.material(Color(0.42, 0.30, 0.18), 0.90)
-	var m_sail := MeshKit.material(sail_col, 0.95)
-	var m_metal := MeshKit.material(Color(0.16, 0.17, 0.19), 0.55, 0.35)
-	var m_gold := MeshKit.material(Color(0.80, 0.62, 0.24), 0.45, 0.55)
-	var m_rope := MeshKit.material(Color(0.20, 0.16, 0.11), 0.95)
+	# مرحلهٔ ۳: متریال‌های PBR با تکسچرهای Poly Haven (CC0)، 1K.
+	var m_hull := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", hull_col, 1.0, 0.0, Vector3(2, 2, 1))
+	var m_hull_dark := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", hull_col.darkened(0.40), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_deck := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", deck_col, 1.0, 0.0, Vector3(2, 2, 1))
+	var m_deck_dark := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", deck_col.darkened(0.28), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_mast := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.42, 0.30, 0.18), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_sail := MeshKit.pbr_material("res://assets/textures/pbr/fabric_diff.jpg", "res://assets/textures/pbr/fabric_nor.jpg", "res://assets/textures/pbr/fabric_rough.jpg", "", "res://assets/textures/pbr/fabric_ao.jpg", sail_col, 1.0, 0.0, Vector3(3, 3, 1))
+	var m_metal := MeshKit.pbr_material("res://assets/textures/pbr/metal_diff.jpg", "res://assets/textures/pbr/metal_nor.jpg", "res://assets/textures/pbr/metal_rough.jpg", "res://assets/textures/pbr/metal_metal.jpg", "res://assets/textures/pbr/metal_ao.jpg", Color(0.75, 0.75, 0.78), 1.0, 1.0, Vector3(2, 2, 1))
+	var m_gold := MeshKit.pbr_material("res://assets/textures/pbr/metal_diff.jpg", "res://assets/textures/pbr/metal_nor.jpg", "res://assets/textures/pbr/metal_rough.jpg", "res://assets/textures/pbr/metal_metal.jpg", "res://assets/textures/pbr/metal_ao.jpg", Color(0.85, 0.68, 0.28), 0.7, 1.0, Vector3(2, 2, 1))
+	var m_rope := MeshKit.pbr_material("res://assets/textures/pbr/fabric_diff.jpg", "res://assets/textures/pbr/fabric_nor.jpg", "res://assets/textures/pbr/fabric_rough.jpg", "", "res://assets/textures/pbr/fabric_ao.jpg", Color(0.22, 0.18, 0.12), 1.0, 0.0, Vector3(4, 4, 1))
 	var m_lantern := MeshKit.emissive_material(Color(1.0, 0.82, 0.42), 1.8)
 	_flag = null
 	# مرحلهٔ ۱: مدل جدید ساخته نشده؛ هر رده از مدل موجود با ابعاد متناسب خودش استفاده می‌کند.
@@ -145,8 +146,8 @@ func _build_merchant(m_hull: Material, m_dark: Material, m_deck: Material, m_dec
 	MeshKit.box(_body, Vector3(len * 0.18, 0.85, wd * 0.94), Vector3(-len * 0.33, _deck_y + 0.42, 0.0), m_deck)
 	MeshKit.box(_body, Vector3(len * 0.19, 0.08, wd * 0.98), Vector3(-len * 0.33, _deck_y + 0.88, 0.0), m_deck_d)
 	# بار روی عرشه: جعبه‌های چوبی و بشکه‌ها
-	var m_crate := MeshKit.material(Color(0.58, 0.44, 0.26), 0.95)
-	var m_barrel := MeshKit.material(Color(0.46, 0.32, 0.18), 0.92)
+	var m_crate := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.58, 0.44, 0.26), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_barrel := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.46, 0.32, 0.18), 1.0, 0.0, Vector3(2, 2, 1))
 	for i in 4:
 		var cx := -len * 0.20 + float(i) * len * 0.12
 		var s := 0.95 + 0.25 * float(i % 2)
@@ -325,7 +326,7 @@ func _apply_state_visuals() -> void:
 			(m as Node3D).rotation.x = tilt
 	for c in _crew:
 		(c["node"] as Node3D).visible = sim.alive
-	var burning := sim.burn_time_left > 0.0 and sim.alive
+	var burning := (sim.fire_active or sim.burn_time_left > 0.0) and sim.alive
 	for f in _flames:
 		(f["node"] as Node3D).visible = burning
 
@@ -451,10 +452,10 @@ func _add_weapon_visuals(m_metal: Material, m_dark: Material, m_gold: Material, 
 	var w := sim.width
 	var wd := w * 0.70
 	var cls := sim.ship_class
-	var m_wood := MeshKit.material(Color(0.52, 0.36, 0.22), 0.92)
-	var m_wood_dark := MeshKit.material(Color(0.34, 0.24, 0.14), 0.95)
-	var m_iron := MeshKit.material(Color(0.18, 0.19, 0.21), 0.50, 0.55)
-	var m_brass := MeshKit.material(Color(0.72, 0.55, 0.22), 0.45, 0.60)
+	var m_wood := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.52, 0.36, 0.22), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_wood_dark := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.34, 0.24, 0.14), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_iron := MeshKit.pbr_material("res://assets/textures/pbr/metal_diff.jpg", "res://assets/textures/pbr/metal_nor.jpg", "res://assets/textures/pbr/metal_rough.jpg", "res://assets/textures/pbr/metal_metal.jpg", "res://assets/textures/pbr/metal_ao.jpg", Color(0.55, 0.55, 0.58), 1.0, 1.0, Vector3(2, 2, 1))
+	var m_brass := MeshKit.pbr_material("res://assets/textures/pbr/metal_diff.jpg", "res://assets/textures/pbr/metal_nor.jpg", "res://assets/textures/pbr/metal_rough.jpg", "res://assets/textures/pbr/metal_metal.jpg", "res://assets/textures/pbr/metal_ao.jpg", Color(0.78, 0.62, 0.28), 0.6, 1.0, Vector3(2, 2, 1))
 	var root := Node3D.new()
 	root.name = "WeaponSystem"
 	_body.add_child(root)
@@ -500,8 +501,10 @@ func _add_weapon_visuals(m_metal: Material, m_dark: Material, m_gold: Material, 
 			var bolt := MeshKit.cylinder(root, 0.05, 0.09, 2.6, Vector3(0.0, 0.42, 0.0), m_iron, Vector3(PI * 0.5, 0.0, 0.0), 8)
 			bolt.name = "BallistaBolt"
 			# طناب کشش
-			MeshKit.cylinder(root, 0.012, 0.012, 1.2, Vector3(-0.7, 0.30, 0.0), m_rope, Vector3(0.0, 0.0, 0.35), 5)
-			MeshKit.cylinder(root, 0.012, 0.012, 1.2, Vector3(0.7, 0.30, 0.0), m_rope, Vector3(0.0, 0.0, -0.35), 5)
+			var r1 := MeshKit.cylinder(root, 0.012, 0.012, 1.2, Vector3(-0.7, 0.30, 0.0), m_rope, Vector3(0.0, 0.0, 0.35), 5)
+			var r2 := MeshKit.cylinder(root, 0.012, 0.012, 1.2, Vector3(0.7, 0.30, 0.0), m_rope, Vector3(0.0, 0.0, -0.35), 5)
+			_rope_nodes.append(r1)
+			_rope_nodes.append(r2)
 		"ship_catapult":
 			var base_c := MeshKit.box(root, Vector3(1.0, 0.30, 1.6), Vector3(0.0, 0.15, 0.0), m_wood)
 			base_c.name = "CatapultBase"
@@ -518,8 +521,10 @@ func _add_weapon_visuals(m_metal: Material, m_dark: Material, m_gold: Material, 
 			# کاسهٔ پرتاب
 			MeshKit.box(arm, Vector3(0.5, 0.12, 0.5), Vector3(0.0, 2.0, 0.0), m_wood)
 			# طناب کشش
-			MeshKit.cylinder(arm, 0.015, 0.015, 1.6, Vector3(-0.4, 1.2, 0.0), m_rope, Vector3(0.0, 0.0, 0.3), 5)
-			MeshKit.cylinder(arm, 0.015, 0.015, 1.6, Vector3(0.4, 1.2, 0.0), m_rope, Vector3(0.0, 0.0, -0.3), 5)
+			var cr1 := MeshKit.cylinder(arm, 0.015, 0.015, 1.6, Vector3(-0.4, 1.2, 0.0), m_rope, Vector3(0.0, 0.0, 0.3), 5)
+			var cr2 := MeshKit.cylinder(arm, 0.015, 0.015, 1.6, Vector3(0.4, 1.2, 0.0), m_rope, Vector3(0.0, 0.0, -0.3), 5)
+			_rope_nodes.append(cr1)
+			_rope_nodes.append(cr2)
 		"ship_rocketship":
 			for i in 2:
 				for j in 2:

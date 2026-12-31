@@ -84,6 +84,7 @@ func _on_shot_fired(info: Dictionary) -> void:
 	projectiles_spawned_total += 1
 	_spawn_smoke_burst(from, 4, 0.55, 1.0, 14.0)
 func _spawn_smoke_burst(pos: Vector3, count: int, size: float, life: float, drift: float) -> void:
+	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
 	var mat := _fx_material(Color(0.62, 0.62, 0.62))
 	for i in count:
 		var mi := MeshInstance3D.new()
@@ -101,6 +102,7 @@ func _spawn_smoke_burst(pos: Vector3, count: int, size: float, life: float, drif
 		})
 		effects_spawned_total += 1
 func _spawn_dust_burst(pos: Vector3, count: int, size: float, life: float) -> void:
+	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
 	var mat := _fx_material(Color(0.66, 0.54, 0.38))
 	for i in count:
 		var mi := MeshInstance3D.new()
@@ -235,6 +237,7 @@ func _spawn_impact(p: Dictionary) -> void:
 		if near_player:
 			_shake = maxf(_shake, 0.06)
 func _spawn_spark_burst(pos: Vector3, color: Color, count: int, speed: float, life: float, size: float) -> void:
+	count = maxi(1, int(round(float(count) * QualitySettings.new().effect_scale())))
 	var mesh: Mesh = _proj_meshes["box"] if count > 5 else _proj_meshes["sphere"]
 	var mat := _fx_material(color, color.r > 0.55)
 	for i in count:
@@ -262,7 +265,7 @@ func _spawn_splash(pos: Vector3) -> void:
 	_fx_root.add_child(ring)
 	_effects.append({"node": ring, "vel": Vector3.ZERO, "life": 0.55, "max_life": 0.55, "size": 1.4, "grow": 3.2, "gravity": 0.0, "kind": "ring"})
 	effects_spawned_total += 1
-	for i in 5:
+	for i in maxi(1, int(round(5.0 * QualitySettings.new().effect_scale()))):
 		var drop := MeshInstance3D.new()
 		drop.mesh = _proj_meshes["sphere"]
 		drop.material_override = _fx_material(Color(0.90, 0.96, 0.99))

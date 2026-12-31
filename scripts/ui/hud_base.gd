@@ -59,6 +59,7 @@ var _comp_labels := {}
 var _lbl_speed: Label = null
 var _lbl_clock: Label = null
 var _lbl_supplies: Label = null
+var _lbl_crew: Label = null
 var _lbl_mission: Label = null
 var _lbl_goal: Label = null
 var _lbl_phase: Label = null
@@ -76,6 +77,8 @@ var _btn_target: Button = null
 var _btn_cam: Button = null
 var _btn_help: Button = null
 var _btn_exit: Button = null
+var _btn_board: Button = null
+var _btn_balloon: Button = null
 var _reload_panel: PanelContainer = null
 var _reload_rows := []
 var _dock_arrow: ShipArrow = null
@@ -137,6 +140,8 @@ func _build() -> void:
 	sl.add_child(_lbl_clock)
 	_lbl_supplies = UiKit.label("", 13, UiKit.COL_DIM)
 	sl.add_child(_lbl_supplies)
+	_lbl_crew = UiKit.label("", 13, UiKit.COL_DIM)
+	sl.add_child(_lbl_crew)
 	_mission_panel = UiKit.panel()
 	_mission_panel.custom_minimum_size.x = 352.0
 	_mission_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -219,6 +224,44 @@ func _build() -> void:
 	_btn_target = UiKit.button("هدف بعدی", 18, Vector2(200, 54))
 	_btn_target.pressed.connect(_next_target)
 	bv.add_child(_btn_target)
+	_btn_board = UiKit.button("تصرف", 18, Vector2(200, 54))
+	_btn_board.name = "BoardButton"
+	_btn_board.pressed.connect(_on_board_pressed)
+	bv.add_child(_btn_board)
+	_btn_balloon = UiKit.button(" بالن بمباران", 18, Vector2(200, 54))
+	_btn_balloon.name = "BalloonButton"
+	_btn_balloon.pressed.connect(_on_balloon_pressed)
+	bv.add_child(_btn_balloon)
+	var _btn_ext = UiKit.button("خاموش کن", 16, Vector2(200, 44))
+	_btn_ext.pressed.connect(func() -> void:
+		if session != null and session.player != null:
+			if session.player.extinguish_fire():
+				session.log_lines.append("دستور خاموش کردن آتش اجرا شد.")
+			else:
+				session.log_lines.append("آب کافی برای خاموش کردن نیست.")
+	)
+	bv.add_child(_btn_ext)
+	var _btn_furl = UiKit.button("بادبان پایین", 16, Vector2(200, 44))
+	_btn_furl.pressed.connect(func() -> void:
+		if session != null and session.player != null:
+			session.player.lower_sail()
+			session.log_lines.append("بادبان پایین آورده شد.")
+	)
+	bv.add_child(_btn_furl)
+	var _btn_cut = UiKit.button("طناب قطع", 16, Vector2(200, 44))
+	_btn_cut.pressed.connect(func() -> void:
+		if session != null and session.player != null:
+			session.player.cut_rope()
+			session.log_lines.append("طناب سوخته قطع شد.")
+	)
+	bv.add_child(_btn_cut)
+	var _btn_boat = UiKit.button("قایق نجات", 16, Vector2(200, 44))
+	_btn_boat.pressed.connect(func() -> void:
+		if session != null and session.player != null:
+			session.player.launch_lifeboat()
+			session.log_lines.append("قایق نجات آماده شد.")
+	)
+	bv.add_child(_btn_boat)
 	_btn_cam = UiKit.button("دوربین: پشت کشتی", 16, Vector2(200, 44))
 	_btn_cam.pressed.connect(_reset_camera)
 	bv.add_child(_btn_cam)
@@ -311,6 +354,9 @@ func _reset_camera() -> void:
 	if sea != null and sea.has_method("reset_camera"):
 		sea.reset_camera()
 
+func _on_balloon_pressed() -> void:
+	pass
+
 func _open_tutorial() -> void:
 	var mission: Dictionary = session.mission
 	var body := HelpText.tutorial_text(true, session.mission_goal_text(), session.mission_win_text(), session.mission_lose_text())
@@ -399,6 +445,10 @@ func _close_modal(allow_unpause := true) -> void:
 	_modal_kind = ""
 	if session != null and not session.finished:
 		session.paused = false if allow_unpause else session.paused
+func _on_board_pressed() -> void:
+	pass
+
+
 func _fmt_resources(d: Dictionary) -> String:
 	var parts := []
 	for r in GameData.RESOURCES:

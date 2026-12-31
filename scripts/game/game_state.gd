@@ -13,6 +13,8 @@ const COMPONENT_REPAIR_ORDER := ["hull", "rudder", "sail", "mast", "deck", "maga
 var player: Dictionary = {}
 var harbor: Harbor = null
 var ships: Dictionary = {}
+var captured_ships: Array = []
+var looted_traders: Array = []
 var reward_transactions: Array = []
 var current_mission_id := ""
 var active_ship_id := ""
@@ -25,7 +27,7 @@ static func new_game() -> GameState:
 	gs.harbor = Harbor.new("", "بندر سیراف", 1)
 	for r in INITIAL_STOCK:
 		gs.harbor.stock[r] = int(INITIAL_STOCK[r])
-	gs.player = {"id": Ids.new_id("player"), "name_fa": "ناخدا", "harbor_id": gs.harbor.id, "xp": 0, "missions_completed": 0}
+	gs.player = {"id": Ids.new_id("player"), "name_fa": "ناخدا", "harbor_id": gs.harbor.id, "xp": 0, "missions_completed": 0, "reputation": 100}
 	for cls in GameData.SHIP_ORDER:
 		var def: Dictionary = GameData.SHIPS[cls]
 		var comps := {"hull": float(def["hull_hp"])}
@@ -33,7 +35,7 @@ static func new_game() -> GameState:
 		for c in comp_def:
 			comps[c] = float(comp_def[c])
 		var sid := Ids.new_id("ship")
-		gs.ships[sid] = {"id": sid, "class": cls, "name_fa": str(def["name_fa"]), "components": comps, "upgrade": 1.0, "load": {"food": 0, "water": 0}}
+		gs.ships[sid] = {"id": sid, "class": cls, "name_fa": str(def["name_fa"]), "components": comps, "upgrade": 1.0, "load": {"food": 0, "water": 0}, "crew": GameData.default_crew_counts(cls), "crew_losses": {}, "equipment": {}}
 	gs.active_ship_id = gs.ship_ids()[0]
 	return gs
 
@@ -54,9 +56,102 @@ func get_ship(ship_id: String) -> Dictionary:
 	return ships.get(ship_id, {})
 
 
+func crew(ship_id: String) -> int:
+	return ship_crew(ship_id)
+
+
 func ship_crew(ship_id: String) -> int:
+	if not ships.has(ship_id):
+		return 0
+	var c: Dictionary = ships[ship_id].get("crew", {})
+	if c is Dictionary and not c.is_empty():
+		var total := 0
+		for k in c:
+			total += int(c[k])
+		return total
 	var def: Dictionary = GameData.SHIPS.get(GameData.resolve_ship_class(str(ships[ship_id]["class"])), {})
 	return int(def.get("crew", 0))
+
+
+func crew_counts(ship_id: String) -> Dictionary:
+	if not ships.has(ship_id):
+		return {}
+	var c: Dictionary = ships[ship_id].get("crew", {})
+	if not (c is Dictionary) or c.is_empty():
+		c = GameData.default_crew_counts(str(ships[ship_id]["class"]))
+		ships[ship_id]["crew"] = c.duplicate()
+	return (ships[ship_id]["crew"] as Dictionary).duplicate()
+
+
+func crew_capacity(ship_id: String) -> int:
+	if not ships.has(ship_id):
+		return 0
+	var cls: String = GameData.resolve_ship_class(str(ships[ship_id]["class"]))
+	var def: Dictionary = GameData.SHIPS.get(cls, {})
+	return int(def.get("crew_capacity", def.get("crew", 0)))
+
+
+func hire_crew(ship_id: String, crew_type: String, count: int = 1) -> Dictionary:
+	if not ships.has(ship_id) or count <= 0 or not GameData.CREW_TYPES.has(crew_type):
+		return {"ok": false, "reason": "پارامتر نامعتبر", "hired": 0, "cost": 0}
+	var cap: int = crew_capacity(ship_id)
+	var total: int = ship_crew(ship_id)
+	if total + count > cap:
+		return {"ok": false, "reason": "ظرفیت خدمه تکمیل است", "hired": 0, "cost": 0}
+	var cost: int = int(GameData.CREW_TYPES[crew_type]["cost"]) * count
+	if not harbor.can_afford({"coin": cost}):
+		return {"ok": false, "reason": "سکه کافی نیست", "hired": 0, "cost": 0}
+	harbor.spend({"coin": cost})
+	var c := crew_counts(ship_id)
+	c[crew_type] = int(c.get(crew_type, 0)) + count
+	ships[ship_id]["crew"] = c
+	return {"ok": true, "reason": "", "hired": count, "cost": cost}
+
+
+func casualties(ship_id: String) -> Dictionary:
+	return crew_losses(ship_id)
+
+func crew_losses(ship_id: String) -> Dictionary:
+	if not ships.has(ship_id):
+		return {}
+	var l: Dictionary = ships[ship_id].get("crew_losses", {})
+	if not (l is Dictionary):
+		l = {}
+		ships[ship_id]["crew_losses"] = l
+	return l.duplicate()
+
+
+func apply_crew_casualties(ship_id: String, losses: Dictionary) -> Dictionary:
+	return record_crew_losses(ship_id, losses)
+
+func record_casualties(ship_id: String, losses: Dictionary) -> Dictionary:
+	return record_crew_losses(ship_id, losses)
+
+func record_crew_losses(ship_id: String, losses: Dictionary) -> Dictionary:
+	if not ships.has(ship_id):
+		return {"ok": false}
+	var c := crew_counts(ship_id)
+	var l := crew_losses(ship_id)
+	for t in losses:
+		var n: int = int(losses[t])
+		if n <= 0:
+			continue
+		c[t] = max(0, int(c.get(t, 0)) - n)
+		l[t] = int(l.get(t, 0)) + n
+	ships[ship_id]["crew"] = c
+	ships[ship_id]["crew_losses"] = l
+	return {"ok": true, "losses": l.duplicate()}
+
+
+## نام‌های جایگزین برای تست‌ها/رابط
+func hire_crewman(ship_id: String, crew_type: String, count: int = 1) -> Dictionary:
+	return hire_crew(ship_id, crew_type, count)
+
+func recruit_crew(ship_id: String, crew_type: String, count: int = 1) -> Dictionary:
+	return hire_crew(ship_id, crew_type, count)
+
+func crew_casualties(ship_id: String) -> Dictionary:
+	return crew_losses(ship_id)
 
 
 func max_component_hp(ship_class: String, component: String) -> float:
@@ -74,11 +169,54 @@ func planned_supplies(ship_id: String, mission_key: String) -> Dictionary:
 	return Consumption.calc(ship_crew(ship_id), float(mission["planned_minutes"]), storm, false)
 
 
+func ship_food_capacity(ship_id: String) -> int:
+	if not ships.has(ship_id):
+		return 0
+	var cls: String = GameData.resolve_ship_class(str(ships[ship_id]["class"]))
+	var def: Dictionary = GameData.SHIPS.get(cls, {})
+	return int(def.get("food_capacity", 0))
+
+func ship_water_capacity(ship_id: String) -> int:
+	if not ships.has(ship_id):
+		return 0
+	var cls: String = GameData.resolve_ship_class(str(ships[ship_id]["class"]))
+	var def: Dictionary = GameData.SHIPS.get(cls, {})
+	return int(def.get("water_capacity", 0))
+
+func ship_cargo_capacity(ship_id: String) -> int:
+	if not ships.has(ship_id):
+		return 0
+	var cls: String = GameData.resolve_ship_class(str(ships[ship_id]["class"]))
+	var def: Dictionary = GameData.SHIPS.get(cls, {})
+	return int(def.get("cargo_capacity", def.get("cargo", 0)))
+
+func ship_equipment_slots(ship_id: String) -> int:
+	if not ships.has(ship_id):
+		return 0
+	var cls: String = GameData.resolve_ship_class(str(ships[ship_id]["class"]))
+	var def: Dictionary = GameData.SHIPS.get(cls, {})
+	return int(def.get("equipment_slots", int(def.get("weapon_slots", 1)) + 2))
+
 ## بارگیری غذا و آب از انبار بندر به کشتی.
-func load_supplies(ship_id: String, mission_key: String) -> Dictionary:
+func load_supplies(ship_id: String, mission_key: String, food_amount: int = -1, water_amount: int = -1) -> Dictionary:
 	if not ships.has(ship_id) or not GameData.MISSIONS.has(mission_key):
 		return {"ok": false, "reason": "کشتی یا مأموریت نامعتبر است", "need": {}}
 	var need := planned_supplies(ship_id, mission_key)
+	if food_amount >= 0:
+		need["food"] = food_amount
+	if water_amount >= 0:
+		need["water"] = water_amount
+	for r in ["food", "water"]:
+		need[r] = max(0, int(need.get(r, 0)))
+	if int(need["food"]) <= 0 or int(need["water"]) <= 0:
+		return {"ok": false, "reason": "بدون آذوقه یا آب سفر شروع نمی‌شود", "need": need}
+	if int(need["food"]) > ship_food_capacity(ship_id) or int(need["water"]) > ship_water_capacity(ship_id):
+		return {"ok": false, "reason": "بارگیری بیش از ظرفیت کشتی است", "need": need}
+	# اگر همین مأموریت قبلاً بارگیری شده باشد، دوباره سکه/انبار کم نشود.
+	if current_mission_id == mission_key and active_ship_id == ship_id:
+		var load: Dictionary = ships[ship_id].get("load", {})
+		if int(load.get("food", 0)) == int(need["food"]) and int(load.get("water", 0)) == int(need["water"]) and harbor.can_afford({}):
+			return {"ok": true, "need": need, "reason": ""}
 	if not harbor.can_afford(need):
 		return {"ok": false, "reason": "غذا یا آب کافی در انبار بندر نیست", "need": need}
 	harbor.spend(need)
@@ -206,6 +344,13 @@ func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionar
 	}
 	reward_transactions.append(txn)
 	report["transaction_id"] = str(txn["id"])
+	var captured_list: Array = result.get("captured_ships", [])
+	if captured_list is Array:
+		for cid in captured_list:
+			if not captured_ships.has(cid):
+				captured_ships.append(cid)
+	report["captured_ships"] = captured_list
+	report["captured_ship_count"] = captured_list.size()
 	if ship.has("components"):
 		ship["components"] = comps
 	current_mission_id = ""
@@ -245,6 +390,167 @@ func repair_ship(ship_id: String) -> Dictionary:
 	return {"ok": true, "cost": cost, "repaired": repaired, "fully_repaired": fully, "reason": "" if fully else "سکه کافی برای تعمیر کامل نبود"}
 
 
+func is_trader_looted(trader_key: String) -> bool:
+	return looted_traders.has(trader_key)
+
+func trader_looted_once(trader_key: String) -> bool:
+	return is_trader_looted(trader_key)
+
+func loot_trader(trader_key: String = "", trader_sim = null) -> Dictionary:
+	var key := trader_key
+	if key == "" and trader_sim != null:
+		if trader_sim is ShipSim:
+			key = str(trader_sim.def_key)
+		elif trader_sim is Dictionary:
+			key = str(trader_sim.get("def_key", trader_sim.get("key", "")))
+	if key == "":
+		key = "merchant_transport"
+	if looted_traders.has(key):
+		return {"ok": false, "reason": "قبلاً غارت شده", "already_looted": true, "cargo": {}, "looted": false}
+	var cargo := {}
+	if trader_sim != null and trader_sim is ShipSim and not (trader_sim as ShipSim).trader_cargo.is_empty():
+		cargo = (trader_sim as ShipSim).trader_cargo.duplicate()
+	else:
+		cargo = GameData.trader_cargo(key)
+	adjust_reputation(-10)
+	for r in cargo:
+		if int(cargo[r]) > 0:
+			harbor.add(str(r), int(cargo[r]))
+	looted_traders.append(key)
+	return {"ok": true, "reason": "", "already_looted": false, "cargo": cargo.duplicate(), "looted": true, "stored": cargo.duplicate()}
+
+func loot_trader_once(trader_key: String = "", trader_sim = null) -> Dictionary:
+	return loot_trader(trader_key, trader_sim)
+
+func plunder_trader(trader_key: String = "", trader_sim = null) -> Dictionary:
+	return loot_trader(trader_key, trader_sim)
+
+func capture_trader(trader_key: String = "", trader_sim = null) -> Dictionary:
+	return loot_trader(trader_key, trader_sim)
+
+## تجهیزات نصب‌شدهٔ کشتی.
+func ship_equipment(ship_id: String) -> Dictionary:
+	if not ships.has(ship_id):
+		return {}
+	var e: Dictionary = ships[ship_id].get("equipment", {})
+	if not (e is Dictionary):
+		e = {}
+		ships[ship_id]["equipment"] = e
+	return (ships[ship_id]["equipment"] as Dictionary).duplicate()
+
+func installed_equipment(ship_id: String) -> Dictionary:
+	return ship_equipment(ship_id)
+
+func equipment_level(item_key: String) -> int:
+	var key := _resolve_equipment_key(item_key)
+	var owned: Dictionary = player.get("equipment", {})
+	if not (owned is Dictionary):
+		owned = {}
+		player["equipment"] = owned
+	return int(owned.get(key, 0))
+
+func _resolve_equipment_key(item_key: String) -> String:
+	var k := str(item_key)
+	if GameData.EQUIPMENT.has(k):
+		return k
+	var d := GameData.equipment_def(k)
+	if not d.is_empty():
+		# پیدا کردن کلید اصلی
+		for key in GameData.EQUIPMENT:
+			if GameData.EQUIPMENT[key] == d:
+				return str(key)
+	return k
+
+func buy_equipment(item_key: String, level: int = 1, ship_id: String = "") -> Dictionary:
+	return purchase_equipment(item_key, level, ship_id)
+
+func purchase_equipment(item_key: String, level: int = 1, ship_id: String = "") -> Dictionary:
+	var key := _resolve_equipment_key(item_key)
+	var def: Dictionary = GameData.equipment_def(key)
+	if def.is_empty():
+		return {"ok": false, "reason": "تجهیز نامعتبر"}
+	level = clampi(level, 1, int(def.get("levels", 1)))
+	var price := GameData.equipment_price(key, level)
+	if not harbor.can_afford({"coin": price}):
+		return {"ok": false, "reason": "سکه کافی نیست", "price": price}
+	harbor.spend({"coin": price})
+	var owned: Dictionary = player.get("equipment", {})
+	if not (owned is Dictionary):
+		owned = {}
+	player["equipment"] = owned
+	owned[key] = max(int(owned.get(key, 0)), level)
+	if ship_id != "" and ships.has(ship_id):
+		# نصب خودکار اگر جایگاه باشد
+		var inst := install_equipment(ship_id, key)
+		return {"ok": true, "reason": "", "price": price, "level": level, "installed": bool(inst.get("ok", false))}
+	return {"ok": true, "reason": "", "price": price, "level": level, "installed": false}
+
+func upgrade_equipment(item_key: String, ship_id: String = "") -> Dictionary:
+	var key := _resolve_equipment_key(item_key)
+	var cur := equipment_level(key)
+	var def: Dictionary = GameData.equipment_def(key)
+	var next_level := cur + 1
+	if next_level > int(def.get("levels", 1)):
+		return {"ok": false, "reason": "به حداکثر سطح رسیده است"}
+	return purchase_equipment(key, next_level, ship_id)
+
+func buy_item(item_key: String, level: int = 1, ship_id: String = "") -> Dictionary:
+	return buy_equipment(item_key, level, ship_id)
+
+func install_equipment(ship_id: String, item_key: String, slot: int = -1) -> Dictionary:
+	if not ships.has(ship_id):
+		return {"ok": false, "reason": "کشتی نامعتبر"}
+	var key := _resolve_equipment_key(item_key)
+	var def: Dictionary = GameData.equipment_def(key)
+	if def.is_empty():
+		return {"ok": false, "reason": "تجهیز نامعتبر"}
+	if equipment_level(key) <= 0:
+		return {"ok": false, "reason": "تجهیز خریداری نشده است"}
+	var eq: Dictionary = ships[ship_id].get("equipment", {})
+	if not (eq is Dictionary):
+		eq = {}
+		ships[ship_id]["equipment"] = eq
+	# بررسی جایگاه
+	var slots: int = ship_equipment_slots(ship_id)
+	if eq.size() >= slots and not eq.has(key):
+		return {"ok": false, "reason": "جایگاه خالی نیست"}
+	# بررسی وزن
+	var weight: float = _equipment_weight_installed(ship_id) + float(def.get("weight", 0)) * float(equipment_level(key))
+	var capacity: float = float(ship_cargo_capacity(ship_id))
+	if capacity > 0 and weight > capacity:
+		return {"ok": false, "reason": "وزن بار بیش از ظرفیت است"}
+	eq[key] = equipment_level(key)
+	ships[ship_id]["equipment"] = eq
+	return {"ok": true, "reason": "", "slot": slot}
+
+func uninstall_equipment(ship_id: String, item_key: String) -> Dictionary:
+	if not ships.has(ship_id):
+		return {"ok": false, "reason": "کشتی نامعتبر"}
+	var key := _resolve_equipment_key(item_key)
+	var eq: Dictionary = ships[ship_id].get("equipment", {})
+	if eq is Dictionary and eq.has(key):
+		eq.erase(key)
+		ships[ship_id]["equipment"] = eq
+		return {"ok": true, "reason": ""}
+	return {"ok": false, "reason": "نصب نشده است"}
+
+func _equipment_weight_installed(ship_id: String) -> float:
+	var total := 0.0
+	var eq: Dictionary = ship_equipment(ship_id)
+	for k in eq:
+		var def: Dictionary = GameData.equipment_def(str(k))
+		total += float(def.get("weight", 0)) * float(eq[k])
+	return total
+
+func equipment_weight(ship_id: String) -> float:
+	return _equipment_weight_installed(ship_id)
+
+func can_start_voyage(ship_id: String) -> bool:
+	if not ships.has(ship_id):
+		return false
+	var load: Dictionary = ships[ship_id].get("load", {})
+	return int(load.get("food", 0)) > 0 and int(load.get("water", 0)) > 0
+
 func to_dict() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
@@ -257,7 +563,21 @@ func to_dict() -> Dictionary:
 		"ship_order": ship_ids(),
 		"active_ship_id": active_ship_id,
 		"reward_transactions": reward_transactions.duplicate(true),
+		"captured_ships": captured_ships.duplicate(true),
+		"looted_traders": looted_traders.duplicate(true),
 	}
+
+
+func reputation() -> int:
+	return int(player.get("reputation", 100))
+
+
+func adjust_reputation(delta: int) -> void:
+	player["reputation"] = int(player.get("reputation", 100)) + delta
+
+
+func attack_trader() -> void:
+	adjust_reputation(-15)
 
 
 ## مهاجرت امن و قابل تکرار دیکشنری ذخیره (نسخهٔ ۱ → ۲):
@@ -304,6 +624,14 @@ static func migrate_save_dict(d: Dictionary) -> Dictionary:
 		s["upgrade"] = float(s.get("upgrade", 1.0))
 		var load_in: Dictionary = s.get("load", {}) if s.get("load") is Dictionary else {}
 		s["load"] = {"food": max(0, int(load_in.get("food", 0))), "water": max(0, int(load_in.get("water", 0)))}
+		var crew_in: Dictionary = s.get("crew", {}) if s.get("crew") is Dictionary else {}
+		if crew_in.is_empty():
+			crew_in = GameData.default_crew_counts(new_cls)
+		s["crew"] = crew_in.duplicate()
+		var losses_in: Dictionary = s.get("crew_losses", {}) if s.get("crew_losses") is Dictionary else {}
+		s["crew_losses"] = losses_in.duplicate()
+		var eq_in: Dictionary = s.get("equipment", {}) if s.get("equipment") is Dictionary else {}
+		s["equipment"] = eq_in.duplicate()
 		s["id"] = str(s.get("id", sid))
 		ships_in[sid] = s
 	out["ships"] = ships_in
@@ -336,6 +664,7 @@ static func from_dict(d: Dictionary) -> GameState:
 		"harbor_id": str(p.get("harbor_id", gs.harbor.id)),
 		"xp": int(p.get("xp", 0)),
 		"missions_completed": int(p.get("missions_completed", 0)),
+		"reputation": int(p.get("reputation", 100)),
 	}
 	var ships_in: Dictionary = d.get("ships", {})
 	for sid in ships_in:
@@ -348,6 +677,10 @@ static func from_dict(d: Dictionary) -> GameState:
 			var mx: float = float(def["hull_hp"]) if c == "hull" else float((def["components"] as Dictionary).get(c, 1.0))
 			comps[c] = clampf(float(comps_in.get(c, mx)), 0.0, mx)
 		var load_in: Dictionary = s.get("load", {}) if s.get("load") is Dictionary else {}
+		var crew_in: Dictionary = s.get("crew", {}) if s.get("crew") is Dictionary else {}
+		if crew_in.is_empty():
+			crew_in = GameData.default_crew_counts(cls)
+		var losses_in: Dictionary = s.get("crew_losses", {}) if s.get("crew_losses") is Dictionary else {}
 		gs.ships[str(sid)] = {
 			"id": str(s.get("id", sid)),
 			"class": cls,
@@ -355,6 +688,9 @@ static func from_dict(d: Dictionary) -> GameState:
 			"components": comps,
 			"upgrade": float(s.get("upgrade", 1.0)),
 			"load": {"food": max(0, int(load_in.get("food", 0))), "water": max(0, int(load_in.get("water", 0)))},
+			"crew": crew_in.duplicate(),
+			"crew_losses": losses_in.duplicate(),
+			"equipment": (s.get("equipment", {}) as Dictionary).duplicate() if s.get("equipment") is Dictionary else {},
 		}
 	gs.active_ship_id = str(d.get("active_ship_id", ""))
 	if not gs.ships.has(gs.active_ship_id) and gs.ships.size() > 0:
@@ -362,7 +698,17 @@ static func from_dict(d: Dictionary) -> GameState:
 	# سفر نیمه‌کاره ذخیره نمی‌شود؛ بازگشت به بندر با آخرین وضعیت ذخیره‌شده.
 	gs.current_mission_id = ""
 	gs.reward_transactions = (d.get("reward_transactions", []) as Array).duplicate(true)
+	var cs = d.get("captured_ships", [])
+	if cs is Array:
+		gs.captured_ships = (cs as Array).duplicate(true)
 	if d.get("migration_report") is Array:
 		for r in d.get("migration_report", []):
 			gs.migration_report.append(str(r))
+	var rep := int(p.get("reputation", 100))
+	gs.player["reputation"] = rep
+	var lt = d.get("looted_traders", [])
+	if lt is Array:
+		for t in lt:
+			if not gs.looted_traders.has(str(t)):
+				gs.looted_traders.append(str(t))
 	return gs

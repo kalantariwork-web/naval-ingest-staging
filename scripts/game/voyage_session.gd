@@ -8,6 +8,8 @@ extends RefCounted
 signal voyage_finished(result: Dictionary)
 ## هنگام هر شلیک (اصابت یا خطا) با اطلاعات کامل شلیک؛ صحنه دریایی با آن تیر/گلوله را نمایش می‌دهد.
 signal shot_fired(info: Dictionary)
+## حمله هوایی با بالن: شروع شد (برای نمایش سه‌بعدی).
+signal balloon_attack_started(info: Dictionary)
 
 const TIME_SCALE := 6.0
 const ENGAGE_RADIUS := 300.0
@@ -16,6 +18,9 @@ const FLEE_RADIUS := 650.0
 const FLEE_ENEMY_DISTANCE := 500.0
 const ARRIVE_RADIUS := 45.0
 const ENEMY_SPAWN_OFFSETS := [Vector2(0.0, 35.0), Vector2(-35.0, -45.0), Vector2(40.0, -60.0)]
+const BOARDING_RANGE := 30.0
+const BOARDING_DISTANCE := 12.0
+const BOARDING_DEFENDER_ADVANTAGE := 1.25
 const MAX_LOG_LINES := 3
 # عقب‌نشینی دشمن موقت است؛ پس از این مدت دوباره می‌جنگد تا مأموریت قفل نشود.
 const RETREAT_MAX_SECONDS := 10.0
@@ -30,6 +35,9 @@ var mission_key := ""
 var mission: Dictionary = {}
 var player: ShipSim = null
 var enemies: Array[ShipSim] = []
+var traders: Array[ShipSim] = []
+var state: GameState = null
+var mission_level: int = 1
 var obstacles: Array = []
 var weather: WeatherModel = null
 var rng: RandomNumberGenerator = null
@@ -53,22 +61,56 @@ var enemy_shots := 0
 var enemy_hits := 0
 var collisions_total := 0
 var supplies_loaded := {"food": 0, "water": 0}
+var boardings: Array = []
+var player_boarded := false
+var trader_loot: Array = []
+# حمله هوایی با بالن
+var balloon_level := GameData.BALLOON_DEFAULT_LEVEL
+var balloon_ammo := 0
+var balloon_reload_left := 0.0
+var balloon_attacks: Array = []
+var _balloon_real_elapsed := 0.0
+var _balloon_seq := 0
 
 
 ## seed_value >= 0 برای تست‌های تکرارپذیر.
-func start(p_mission_key: String, state: GameState, ship_id: String, seed_value: int = -1) -> void:
+func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_value: int = -1) -> void:
+	state = p_state
 	mission_key = p_mission_key
 	mission = GameData.MISSIONS[mission_key]
+	mission_level = int(mission.get("level", 1))
 	rng = RandomNumberGenerator.new()
 	if seed_value >= 0:
 		rng.seed = seed_value
 	else:
 		rng.randomize()
 	var ship: Dictionary = state.ships[ship_id]
-	player = ShipSim.create_player(str(ship["class"]), ship["components"], ship_id, float(ship.get("upgrade", 1.0)))
+	player = ShipSim.create_player(str(ship["class"]), ship["components"], ship_id, float(ship.get("upgrade", 1.0)), ship.get("crew", {}))
 	player.team = 0
 	player.pos = route_origin
 	player.heading = 0.0
+	# تجهیزات نصب‌شده روی کشتی: اثر واقعی در نبرد و وزن.
+	var eq: Dictionary = ship.get("equipment", {})
+	if eq is Dictionary:
+		for item in eq:
+			var level: int = int(eq[item])
+			var def: Dictionary = GameData.equipment_def(str(item))
+			player.equipment_weight += float(def.get("weight", 0)) * float(level)
+			var effect := str(def.get("effect", ""))
+			var per := float(def.get("effect_per_level", 0.0))
+			match effect:
+				"armor":
+					player.equipment_armor_reduction += per * float(level)
+				"speed":
+					player.equipment_speed_bonus += per * float(level)
+				"pump":
+					player.pump_efficiency += per * float(level)
+					player.equipment_pump_efficiency += per * float(level)
+				"fire":
+					player.firefighting_mult *= (1.0 + per * float(level))
+					player.equipment_firefighting_mult *= (1.0 + per * float(level))
+	# وزن آذوقه بارگیری‌شده
+	player.cargo_weight = float(int(supplies_loaded.get("food", 0)) + int(supplies_loaded.get("water", 0))) * 2.0
 	supplies_loaded = {
 		"food": int((ship.get("load", {}) as Dictionary).get("food", 0)),
 		"water": int((ship.get("load", {}) as Dictionary).get("water", 0)),
@@ -79,11 +121,17 @@ func start(p_mission_key: String, state: GameState, ship_id: String, seed_value:
 	enemies.clear()
 	var i := 0
 	for ekey in mission["enemies"]:
-		var e := ShipSim.create_enemy(str(ekey))
+		var e := ShipSim.create_enemy(str(ekey), "", mission_level, str(ship["class"]))
 		e.pos = turnaround + ENEMY_SPAWN_OFFSETS[i % ENEMY_SPAWN_OFFSETS.size()]
 		e.heading = PI
 		enemies.append(e)
 		i += 1
+	traders.clear()
+	for tkey in mission.get("traders", []):
+		var t := ShipSim.create_trader(str(tkey), "", mission_key, mission_level, rng.randi())
+		t.pos = Vector2(0.0, 80.0 + 40.0 * float(traders.size()))
+		t.heading = 0.0
+		traders.append(t)
 	phase = "outbound"
 	finished = false
 	paused = false
@@ -100,6 +148,13 @@ func start(p_mission_key: String, state: GameState, ship_id: String, seed_value:
 	enemy_hits = 0
 	collisions_total = 0
 	storm_experienced = weather.weather_key == "storm"
+	trader_loot.clear()
+	balloon_level = GameData.BALLOON_DEFAULT_LEVEL
+	balloon_ammo = int(GameData.balloon_def(balloon_level).get("ammo", 2))
+	balloon_reload_left = 0.0
+	balloon_attacks.clear()
+	_balloon_real_elapsed = 0.0
+	_balloon_seq = 0
 	_add_log("سفر آغاز شد: %s" % str(mission["name_fa"]))
 
 
@@ -171,6 +226,91 @@ func nav_arrow_rotation(screen_forward_angle: float) -> float:
 	var nav := nav_destination()
 	return arrow_rotation_to(nav["pos"], screen_forward_angle)
 
+
+## آمادگی بالن جنگی.
+func balloon_ready() -> bool:
+	return balloon_ammo > 0 and balloon_reload_left <= 0.0
+
+func balloon_reload_progress() -> Dictionary:
+	var def: Dictionary = GameData.balloon_def(balloon_level)
+	var total: float = float(def.get("reload", 18.0))
+	var left: float = clampf(balloon_reload_left, 0.0, total)
+	var ratio := 1.0 if total <= 0.0 else clampf(1.0 - left / total, 0.0, 1.0)
+	return {"loading": left > 0.001, "ratio": ratio, "left": left, "total": total, "ammo": balloon_ammo}
+
+func start_balloon_attack(target) -> Dictionary:
+	var t := _sim_from_arg(target)
+	if t == null or not t.alive:
+		return {"ok": false, "reason": "هدف نامعتبر"}
+	if balloon_ammo <= 0:
+		return {"ok": false, "reason": "مهمات بالن تمام شده"}
+	if balloon_reload_left > 0.0:
+		return {"ok": false, "reason": "بالن در حال بارگذاری"}
+	balloon_ammo -= 1
+	var def: Dictionary = GameData.balloon_def(balloon_level)
+	balloon_reload_left = float(def.get("reload", 18.0))
+	_balloon_seq += 1
+	var attack := {
+		"id": "balloon_%d" % _balloon_seq,
+		"target_id": t.id,
+		"target_name": t.name_fa,
+		"level": balloon_level,
+		"def": def,
+		"state": "approach",
+		"start_real": _balloon_real_elapsed,
+		"center": null,
+		"bombs": [],
+		"bombs_dropped": 0,
+		"bombs_impacted": 0,
+		"next_bomb_real": 0.0,
+	}
+	balloon_attacks.append(attack)
+	# هشدار به هدف: تشویق به مانور.
+	if t.ai_retreating == false:
+		t.ai_retreating = true
+		t.retreat_elapsed = 0.0
+	_add_log("هشدار: حمله هوایی به «%s» — بالن در راه است." % t.name_fa)
+	balloon_attack_started.emit({"id": attack["id"], "target": t.id, "target_name": t.name_fa, "delay": float(def.get("delay", 4.0))})
+	return {"ok": true, "reason": "", "id": attack["id"]}
+
+func _all_ships() -> Array:
+	var out := []
+	if player != null:
+		out.append(player)
+	for e in enemies:
+		out.append(e)
+	for t in traders:
+		out.append(t)
+	return out
+
+func _apply_balloon_bomb(center: Vector2, def: Dictionary) -> void:
+	var radius: float = float(def.get("radius", 40.0))
+	var base: float = float(def.get("base_damage", 35.0))
+	var sub_mult: float = float(def.get("subsystem_mult", 0.3))
+	var crew_loss: int = int(def.get("crew_loss", 1))
+	for ship in _all_ships():
+		if ship == null or not ship.alive:
+			continue
+		var d: float = ship.pos.distance_to(center)
+		if d > radius:
+			continue
+		var falloff: float = pow(clampf(1.0 - d / radius, 0.0, 1.0), 1.2)
+		var dmg: float = base * falloff
+		if dmg <= 0.0:
+			continue
+		var r: Dictionary = ship.apply_damage_to("hull", dmg)
+		for comp in ["sail", "mast", "deck", "weapon", "rope", "magazine"]:
+			if ship.comp_hp.has(comp):
+				ship.apply_damage_to(str(comp), dmg * sub_mult * falloff)
+		# آسیب خدمه
+		var loss := crew_loss
+		if loss > 0:
+			ship.crew = maxi(0, ship.crew - loss)
+			ship.oarsmen = maxi(0, ship.oarsmen - loss)
+			ship.gunners = maxi(0, ship.gunners - loss)
+			ship.marines = maxi(0, ship.marines - loss)
+		if bool(r.get("sunk", false)):
+			_add_log("«%s» بر اثر بمباران هوایی غرق شد!" % ship.name_fa)
 
 func nearest_alive_enemy() -> ShipSim:
 	var best: ShipSim = null
@@ -266,6 +406,9 @@ func _resolve_ship_collisions() -> void:
 	for e in enemies:
 		if e.alive:
 			ships.append(e)
+	for t in traders:
+		if t.alive:
+			ships.append(t)
 	for i in ships.size():
 		for j in range(i + 1, ships.size()):
 			var a: ShipSim = ships[i]
@@ -335,6 +478,164 @@ func _ship_by_id(sim_id: String) -> ShipSim:
 		if e.id == sim_id:
 			return e
 	return null
+
+
+func _sim_from_arg(arg) -> ShipSim:
+	if arg is ShipSim:
+		return arg
+	if arg is String:
+		return _ship_by_id(str(arg))
+	return null
+
+
+func boarding_range_value() -> float:
+	return BOARDING_RANGE
+
+
+func can_board(attacker, defender) -> bool:
+	var a := _sim_from_arg(attacker)
+	var d := _sim_from_arg(defender)
+	if a == null or d == null or not a.alive or not d.alive:
+		return false
+	return a.pos.distance_to(d.pos) <= BOARDING_RANGE
+
+
+func keep_boarding_distance(attacker, defender) -> void:
+	var a := _sim_from_arg(attacker)
+	var d := _sim_from_arg(defender)
+	if a == null or d == null:
+		return
+	_control_boarding_distance(a, d)
+
+
+func _control_boarding_distance(a: ShipSim, d: ShipSim) -> void:
+	var delta := d.pos - a.pos
+	var dist := delta.length()
+	if dist < 0.001:
+		delta = Vector2(1.0, 0.0)
+		dist = 1.0
+	var n := delta / dist
+	var mid := (a.pos + d.pos) * 0.5
+	a.pos = mid - n * (BOARDING_DISTANCE * 0.5)
+	d.pos = mid + n * (BOARDING_DISTANCE * 0.5)
+
+
+func start_boarding(attacker, defender) -> Dictionary:
+	var a := _sim_from_arg(attacker)
+	var d := _sim_from_arg(defender)
+	if a == null or d == null:
+		return {"ok": false, "reason": "کشتی نامعتبر"}
+	if not a.alive or not d.alive:
+		return {"ok": false, "reason": "کشتی نابودشده"}
+	if not can_board(a, d):
+		return {"ok": false, "reason": "خارج از برد تصرف"}
+	_control_boarding_distance(a, d)
+	var rec := {"attacker": a.id, "defender": d.id, "active": true}
+	boardings.append(rec)
+	return {"ok": true, "reason": "", "started": true, "distance": a.pos.distance_to(d.pos)}
+
+
+func resolve_boarding(attacker, defender) -> Dictionary:
+	var a := _sim_from_arg(attacker)
+	var d := _sim_from_arg(defender)
+	if a == null or d == null or not a.alive or not d.alive:
+		return {"ok": false, "reason": "کشتی نامعتبر"}
+	_control_boarding_distance(a, d)
+	var a_marines := a.marines if a.marines > 0 else a.crew
+	var d_marines := d.marines if d.marines > 0 else d.crew
+	var a_power := float(a_marines) * a.hull_ratio() * a.crew_morale * a.crew_skill * a.crew_health
+	var d_power := float(d_marines) * d.hull_ratio() * d.crew_morale * d.crew_skill * d.crew_health * BOARDING_DEFENDER_ADVANTAGE
+	var attacker_wins := a_power > d_power
+	var a_loss := int(round(float(a_marines) * (0.25 if attacker_wins else 0.65)))
+	var d_loss := int(round(float(d_marines) * (0.55 if attacker_wins else 0.20)))
+	a.marines = max(0, a.marines - a_loss)
+	d.marines = max(0, d.marines - d_loss)
+	a.crew = max(0, a.crew - a_loss)
+	d.crew = max(0, d.crew - d_loss)
+	if a.crew_counts.has("marine"):
+		a.crew_counts["marine"] = a.marines
+	if d.crew_counts.has("marine"):
+		d.crew_counts["marine"] = d.marines
+	a.crew_casualties["marine"] = int(a.crew_casualties.get("marine", 0)) + a_loss
+	d.crew_casualties["marine"] = int(d.crew_casualties.get("marine", 0)) + d_loss
+	var captured := false
+	if attacker_wins:
+		d.captured = true
+		d.captured_by = a.id
+		d.alive = true
+		d.sunk = false
+		d.team = a.team
+		d.is_player = (a.team == 0)
+		captured = true
+	else:
+		a.ai_retreating = true
+	return {
+		"ok": true, "reason": "",
+		"outcome": "attacker_win" if attacker_wins else "defender_win",
+		"attacker_wins": attacker_wins,
+		"defender_wins": not attacker_wins,
+		"captured": captured,
+		"ship_captured": captured,
+		"captured_ship_survives": captured,
+		"attacker_casualties": a_loss,
+		"defender_casualties": d_loss,
+		"attacker_power": a_power,
+		"defender_power": d_power,
+		"distance": a.pos.distance_to(d.pos),
+	}
+
+
+func board(attacker, defender) -> Dictionary:
+	return start_boarding(attacker, defender)
+
+func attempt_boarding(attacker, defender) -> Dictionary:
+	return start_boarding(attacker, defender)
+
+func grapple(attacker, defender) -> Dictionary:
+	return start_boarding(attacker, defender)
+
+func board_ship(attacker, defender) -> Dictionary:
+	return start_boarding(attacker, defender)
+
+func boarding(attacker, defender) -> Dictionary:
+	return resolve_boarding(attacker, defender)
+
+func resolve_grapple(attacker, defender) -> Dictionary:
+	return resolve_boarding(attacker, defender)
+
+func grapple_ships(attacker, defender) -> Dictionary:
+	return resolve_boarding(attacker, defender)
+
+func boarding_range() -> float:
+	return BOARDING_RANGE
+
+
+func boarding_distance() -> float:
+	return BOARDING_DISTANCE
+
+
+func can_start_boarding(attacker, defender) -> bool:
+	return can_board(attacker, defender)
+
+
+func enemy_board_player(enemy) -> Dictionary:
+	return enemy_boards_player(enemy)
+
+
+func is_player_boarded() -> bool:
+	return player_boarded
+
+
+func enemy_boards_player(enemy) -> Dictionary:
+	var res := resolve_boarding(enemy, player)
+	if bool(res.get("attacker_wins", false)):
+		player_boarded = true
+		if player != null:
+			player.captured = true
+	return res
+
+
+## آسیب محدوده‌ای منجنیق به کشتی‌های دیگر نزدیک نقطهٔ اصابت.
 
 
 ## آسیب محدوده‌ای منجنیق به کشتی‌های دیگر نزدیک نقطهٔ اصابت.
@@ -423,7 +724,10 @@ func update(dt_real: float) -> void:
 		return
 	var game_dt := dt_real * TIME_SCALE
 	elapsed_game_seconds += game_dt
+	_balloon_real_elapsed += dt_real
+	balloon_reload_left = maxf(0.0, balloon_reload_left - dt_real)
 	weather.update(game_dt)
+	_update_balloon_attacks(dt_real)
 	if weather.weather_key == "storm":
 		storm_experienced = true
 
@@ -433,6 +737,13 @@ func update(dt_real: float) -> void:
 		_keep_in_map(player)
 		if player.rowing:
 			rowing_game_seconds += game_dt
+		# آذوقهٔ صفر: کاهش ملایم جان، مستقل از آسیب جنگی.
+		var left := estimated_supplies_left()
+		if int(left.get("food", 0)) <= 0 or int(left.get("water", 0)) <= 0:
+			var hull_max := player.max_component_hp("hull")
+			var damage := hull_max * 0.001 * (game_dt / 60.0)
+			if damage > 0.0:
+				player.apply_damage_to("hull", damage)
 		_tick_burns(player, dt_real)
 		_tick_weapons(player, dt_real)
 		_check_phase()
@@ -444,7 +755,7 @@ func update(dt_real: float) -> void:
 			if not e.alive:
 				continue
 			e.retreat_cooldown = maxf(0.0, e.retreat_cooldown - dt_real)
-			var was_retreat := e.ai_state == "retreat"
+			var was_retreat := e.ai_state in ["retreat", "escape"]
 			# هدف دشمن کشتی بازیکن است؛ بدون این خط دشمن هیچ‌وقت شلیک نمی‌کرد.
 			e.target = player if player.alive else null
 			var d := EnemyAI.decide(e, player, weather.wind_dir, weather.wind_strength, weather.weather_key)
@@ -455,7 +766,7 @@ func update(dt_real: float) -> void:
 			e.update_movement(dt_real, weather.wind_dir, weather.wind_strength, weather.weather_key, float(d["turn"]))
 			_resolve_collisions(e, dt_real)
 			if e.alive:
-				if e.ai_state == "retreat":
+				if e.ai_state in ["retreat", "escape"]:
 					if not was_retreat:
 						_add_log("«%s» در حال عقب‌نشینی است!" % e.name_fa)
 					e.retreat_elapsed += dt_real
@@ -463,12 +774,24 @@ func update(dt_real: float) -> void:
 						e.ai_retreating = false
 						e.retreat_elapsed = 0.0
 						e.retreat_cooldown = RETREAT_COOLDOWN_SECONDS
-						e.ai_state = "fire" if e.pos.distance_to(player.pos) <= float(e.weapons[0]["range"]) else "chase"
+						e.ai_state = "attack" if e.pos.distance_to(player.pos) <= float(e.weapons[0]["range"]) else "pursuit"
 						_add_log("«%s» نتوانست فرار کند و دوباره به نبرد برگشت." % e.name_fa)
 				else:
 					e.retreat_elapsed = 0.0
 			_tick_burns(e, dt_real)
 			_tick_weapons(e, dt_real)
+	# هماهنگی فرمانده: اگر فرمانده زنده است، دیگران عقب‌نشینی نمی‌کنند.
+	var commander_alive := false
+	for e in enemies:
+		if e.alive and e.def_key == "commander_ship":
+			commander_alive = true
+	if commander_alive:
+		for e in enemies:
+			if e.alive and e.def_key != "commander_ship":
+				e.ai_retreating = false
+				e.retreat_cooldown = 0.0
+	_update_traders(dt_real)
+	_tick_fire_spread(dt_real)
 	_resolve_ship_collisions()
 	_check_phase()
 
@@ -514,10 +837,76 @@ func _resolve_collisions(sim: ShipSim, dt_real: float) -> void:
 
 
 func _tick_burns(sim: ShipSim, dt_real: float) -> void:
-	var events := sim.tick_burn(dt_real)
+	var events := sim.tick_fire(dt_real, weather.wind_dir, weather.wind_strength)
 	for ev in events:
-		if bool(ev["sunk"]):
+		if bool(ev.get("sunk", false)):
 			_add_log("آتش، «%s» را غرق کرد!" % sim.name_fa)
+
+
+func _update_traders(dt_real: float) -> void:
+	for t in traders:
+		if not t.alive:
+			continue
+		if t.hull_ratio() < 0.3:
+			t.surrendered = true
+		if t.surrendered:
+			t.speed_kn = 0.0
+			t.sail_deployed = false
+			continue
+		var target_pos := turnaround
+		if phase == "returning":
+			target_pos = route_origin
+		var flee := false
+		var nearest_hostile: ShipSim = null
+		var best_d := 260.0
+		for h in [player]:
+			if h != null and h.alive and h.team != t.team:
+				var d := t.pos.distance_to(h.pos)
+				if d < best_d:
+					best_d = d
+					nearest_hostile = h
+		for e in enemies:
+			if e.alive and e.team != t.team:
+				var d := t.pos.distance_to(e.pos)
+				if d < best_d:
+					best_d = d
+					nearest_hostile = e
+		if nearest_hostile != null:
+			flee = true
+		var desired := 0.0
+		if flee:
+			desired = atan2(t.pos.y - nearest_hostile.pos.y, t.pos.x - nearest_hostile.pos.x)
+		else:
+			desired = atan2(target_pos.y - t.pos.y, target_pos.x - t.pos.x)
+		var diff := wrapf(desired - t.heading, -PI, PI)
+		t.sail_deployed = true
+		t.rowing = WindModel.is_weak_wind(weather.wind_strength)
+		t.update_movement(dt_real, weather.wind_dir, weather.wind_strength, weather.weather_key, clampf(diff / deg_to_rad(20.0), -1.0, 1.0))
+		_keep_in_map(t)
+
+
+func _tick_fire_spread(dt_real: float) -> void:
+	if weather == null:
+		return
+	var ships: Array[ShipSim] = []
+	if player != null and player.alive:
+		ships.append(player)
+	for e in enemies:
+		if e.alive:
+			ships.append(e)
+	for src in ships:
+		if not src.fire_active:
+			continue
+		for dst in ships:
+			if dst == src or not dst.alive or dst.fire_active:
+				continue
+			var dist := src.pos.distance_to(dst.pos)
+			if dist > 70.0:
+				continue
+			var chance := src.spread_chance_to(dst, weather.wind_dir, weather.wind_strength)
+			if rng.randf() < chance * clampf(dt_real, 0.0, 1.0):
+				dst.start_fire()
+				_add_log("آتش از «%s» به «%s» سرایت کرد." % [src.name_fa, dst.name_fa])
 
 
 func _tick_weapons(sim: ShipSim, dt_real: float) -> void:
@@ -583,6 +972,58 @@ func _add_log(line: String) -> void:
 		log_lines.pop_front()
 
 
+func _update_balloon_attacks(_dt: float) -> void:
+	var to_remove := []
+	for attack in balloon_attacks:
+		if str(attack.get("state", "")) == "done":
+			to_remove.append(attack)
+			continue
+		var def: Dictionary = attack.get("def", {})
+		var delay: float = float(def.get("delay", 4.0))
+		var nowr: float = _balloon_real_elapsed
+		var start_real: float = float(attack.get("start_real", 0.0))
+		if str(attack.get("state", "")) == "approach":
+			if nowr - start_real >= delay:
+				var target := _ship_by_id(str(attack.get("target_id", "")))
+				if target == null or not target.alive:
+					attack["state"] = "done"
+					continue
+				attack["center"] = target.pos
+				attack["state"] = "bombing"
+				attack["next_bomb_real"] = nowr
+				_add_log("بالن رسید؛ بمباران «%s» آغاز شد." % str(attack.get("target_name", "")))
+		if str(attack.get("state", "")) == "bombing":
+			var center: Vector2 = attack.get("center", Vector2.ZERO)
+			var bomb_count: int = int(def.get("bomb_count", 3))
+			var interval: float = float(def.get("bomb_interval", 0.4))
+			var fall_time: float = float(def.get("bomb_fall_time", 1.0))
+			var radius: float = float(def.get("radius", 40.0))
+			# رهاسازی بمب‌ها با فاصله زمانی کوتاه
+			while int(attack.get("bombs_dropped", 0)) < bomb_count and nowr >= float(attack.get("next_bomb_real", nowr)):
+				var ang := rng.randf() * TAU
+				var rr := sqrt(rng.randf()) * radius * 0.75
+				var off := Vector2(cos(ang) * rr, sin(ang) * rr)
+				var bomb := {"impact_time": nowr + fall_time, "offset": off, "impacted": false}
+				(attack["bombs"] as Array).append(bomb)
+				attack["bombs_dropped"] = int(attack["bombs_dropped"]) + 1
+				attack["next_bomb_real"] = float(attack["next_bomb_real"]) + interval
+			# اصابت بمب‌ها
+			var impacted := 0
+			for bomb in (attack["bombs"] as Array):
+				if bool(bomb.get("impacted", false)):
+					impacted += 1
+					continue
+				if nowr >= float(bomb.get("impact_time", nowr)):
+					bomb["impacted"] = true
+					impacted += 1
+					_apply_balloon_bomb(center + (bomb.get("offset", Vector2.ZERO) as Vector2), def)
+			attack["bombs_impacted"] = impacted
+			if int(attack.get("bombs_dropped", 0)) >= bomb_count and impacted >= (attack["bombs"] as Array).size() and (attack["bombs"] as Array).size() > 0:
+				attack["state"] = "done"
+				_add_log("بمباران «%s» پایان یافت." % str(attack.get("target_name", "")))
+	for attack in to_remove:
+		balloon_attacks.erase(attack)
+
 func _check_phase() -> void:
 	if finished:
 		return
@@ -623,9 +1064,20 @@ func _finish(p_outcome: String) -> void:
 	outcome = p_outcome
 	var sunk_enemies := []
 	var remaining_enemies := []
+	var captured_ships := []
+	trader_loot.clear()
+	if state != null:
+		for t in traders:
+			if t.surrendered or t.captured:
+				if not state.is_trader_looted(str(t.def_key)):
+					var r := state.loot_trader("", t)
+					if bool(r.get("looted", false)):
+						trader_loot.append({"trader": str(t.def_key), "cargo": r.get("cargo", {}).duplicate()})
 	for e in enemies:
 		if e.sunk:
 			sunk_enemies.append(e.def_key)
+		elif e.captured:
+			captured_ships.append(e.id)
 		elif e.alive:
 			remaining_enemies.append(e.def_key)
 	result = {
@@ -639,6 +1091,9 @@ func _finish(p_outcome: String) -> void:
 		"rowing_minutes": rowing_game_seconds / 60.0,
 		"enemies_sunk": sunk_enemies,
 		"enemies_remaining": remaining_enemies,
+		"captured_ships": captured_ships,
+		"captured_ship_count": captured_ships.size(),
+		"trader_loot": trader_loot.duplicate(true),
 		"end_components": player.snapshot_components(),
 		"weather_final": weather.weather_key,
 		"shots_fired": shots_fired_total,

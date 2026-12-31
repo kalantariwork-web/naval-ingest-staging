@@ -1,17 +1,49 @@
 class_name EnemyAI
 extends RefCounted
-## هوش مصنوعی پایه دشمن: تعقیب، شلیک در برد، عقب‌نشینی.
+## هوش مصنوعی دشمن: حالت‌ها، تعقیب، شلیک، عقب‌نشینی، فرار، حمله از پهلو، تصرف، آتش.
 
 const RETREAT_ENTER_RATIO := 0.20
 const RETREAT_EXIT_RATIO := 0.30
 const APPROACH_RATIO := 0.75
 const CIRCLE_OFFSET_DEG := 35.0
+const BOARDING_RANGE := 30.0
 
+const STATE_PATROL := "patrol"
+const STATE_IDLE := "idle"
+const STATE_DETECT := "detect"
+const STATE_APPROACH := "approach"
+const STATE_ATTACK := "attack"
+const STATE_RETREAT := "retreat"
+const STATE_ESCAPE := "escape"
+const STATE_PURSUIT := "pursuit"
+const STATE_FLANK := "flank"
+const STATE_DEFEND := "defend"
+const STATE_BOARDING := "boarding"
+const STATE_BURNING := "burning"
+const STATE_DISABLED := "disabled"
+const STATE_SURRENDER := "surrender"
 
-## تصمیم یک قدم AI. خروجی: state ("chase" / "fire" / "retreat" / "idle")، turn (-۱ تا +۱)، sail، row.
+static func _enemy_type(sim: ShipSim) -> String:
+	if sim == null:
+		return ""
+	return str(sim.ship_class if sim.ship_class != "" else sim.def_key)
+
 static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strength: float, _weather_key: String) -> Dictionary:
-	var out := {"state": "idle", "turn": 0.0, "sail": false, "row": false, "retreating": sim.ai_retreating if sim != null else false}
-	if sim == null or not sim.alive or target == null or not target.alive:
+	var out := {
+		"state": STATE_IDLE, "turn": 0.0, "sail": false, "row": false,
+		"retreating": sim.ai_retreating if sim != null else false,
+	}
+	if sim == null:
+		return out
+	if not sim.alive:
+		out["state"] = STATE_DISABLED
+		return out
+	if sim.fire_active:
+		out["state"] = STATE_BURNING
+	if target == null or not target.alive:
+		out["state"] = STATE_IDLE
+		out["sail"] = true
+		out["row"] = WindModel.is_weak_wind(wind_strength)
 		return out
 	var weapon_range := 120.0
 	if sim.weapons.size() > 0:
@@ -19,26 +51,71 @@ static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strengt
 	var to_target: Vector2 = target.pos - sim.pos
 	var dist: float = to_target.length()
 	var hull := sim.hull_ratio()
+	var etype := _enemy_type(sim)
 	var retreating := sim.ai_retreating
+	# تسلیم در سلامتی بسیار کم (فرمانده تسلیم نمی‌شود).
+	if hull < 0.08 and etype != "commander_ship":
+		out["state"] = STATE_SURRENDER
+		out["retreating"] = true
+		out["sail"] = false
+		out["row"] = false
+		return out
 	if retreating:
-		if hull >= RETREAT_EXIT_RATIO and dist > weapon_range * 1.5:
+		if sim.retreat_cooldown > 0.0 or (hull >= RETREAT_EXIT_RATIO and dist > weapon_range * 1.5):
 			retreating = false
 	elif hull < RETREAT_ENTER_RATIO and sim.retreat_cooldown <= 0.0:
 		retreating = true
 	out["retreating"] = retreating
 	var desired := 0.0
 	if retreating:
-		out["state"] = "retreat"
+		# سبک‌ها فرار می‌کنند؛ سنگین‌ها عقب‌نشینی تاکتیکی.
+		if etype in ["fast_rowboat", "fire_ship"]:
+			out["state"] = STATE_ESCAPE
+		else:
+			out["state"] = STATE_RETREAT
 		desired = atan2(-to_target.y, -to_target.x)
-	elif dist <= weapon_range:
-		out["state"] = "fire"
-		if dist > weapon_range * APPROACH_RATIO:
+	elif sim.fire_active:
+		out["state"] = STATE_BURNING
+		desired = atan2(-to_target.y, -to_target.x)
+	elif dist <= BOARDING_RANGE and etype == "boarder_ship":
+		out["state"] = STATE_BOARDING
+		desired = atan2(to_target.y, to_target.x)
+	elif etype == "fire_ship":
+		# پیش‌بینی مسیر برخورد.
+		out["state"] = STATE_APPROACH
+		desired = atan2(to_target.y, to_target.x)
+	elif etype == "heavy_catapult":
+		if dist <= weapon_range:
+			out["state"] = STATE_ATTACK
+			if dist < weapon_range * 0.6:
+				desired = atan2(to_target.y, to_target.x) + deg_to_rad(180.0)
+			else:
+				desired = atan2(to_target.y, to_target.x)
+		else:
+			out["state"] = STATE_APPROACH
+			desired = atan2(to_target.y, to_target.x)
+	elif etype in ["heavy_pirate", "commander_ship", "heavy_catapult"]:
+		if dist <= weapon_range:
+			out["state"] = STATE_ATTACK
 			desired = atan2(to_target.y, to_target.x)
 		else:
-			desired = atan2(to_target.y, to_target.x) + deg_to_rad(CIRCLE_OFFSET_DEG)
+			out["state"] = STATE_PURSUIT
+			desired = atan2(to_target.y, to_target.x)
 	else:
-		out["state"] = "chase"
-		desired = atan2(to_target.y, to_target.x)
+		if dist <= weapon_range:
+			# حمله از پهلو برای سبک‌ها.
+			if etype == "fast_rowboat" and dist < weapon_range * APPROACH_RATIO:
+				out["state"] = STATE_FLANK
+				desired = atan2(to_target.y, to_target.x) + deg_to_rad(CIRCLE_OFFSET_DEG)
+			else:
+				out["state"] = STATE_ATTACK
+				desired = atan2(to_target.y, to_target.x)
+		else:
+			out["state"] = STATE_PURSUIT
+			desired = atan2(to_target.y, to_target.x)
+	# تشخیص هدف در فاصلهٔ دور.
+	if out["state"] == STATE_IDLE:
+		out["state"] = STATE_DETECT if dist <= weapon_range * 2.0 else STATE_PATROL
 	var diff := wrapf(desired - sim.heading, -PI, PI)
 	out["turn"] = clampf(diff / deg_to_rad(20.0), -1.0, 1.0)
 	out["sail"] = true

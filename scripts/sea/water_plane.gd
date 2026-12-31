@@ -50,11 +50,16 @@ static func apply_weather(mat: ShaderMaterial, weather_key: String, wind_strengt
 	mat.set_shader_parameter("horizon_color", horizon)
 
 
-static func create(weather_key := "clear", wind_strength := 0.6, size := 3200.0) -> MeshInstance3D:
+static func create(weather_key := "clear", wind_strength := 0.6, size := 3200.0, quality_level := -1) -> MeshInstance3D:
+	if quality_level < 0:
+		quality_level = QualitySettings.new().level
+	var q := QualitySettings.new()
+	q.level = quality_level
+	var sub := int(q.get_setting("water_subdivision", 128))
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(size, size)
-	mesh.subdivide_width = 128
-	mesh.subdivide_depth = 128
+	mesh.subdivide_width = sub
+	mesh.subdivide_depth = sub
 	var mi := MeshInstance3D.new()
 	mi.name = "Water"
 	mi.mesh = mesh

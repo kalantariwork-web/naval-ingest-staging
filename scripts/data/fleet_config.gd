@@ -282,7 +282,7 @@ const WEAPONS := {
 	},
 	"rocket_rack": {
 		"name_fa": "رگبار راکت", "damage": 60.0, "reload": 3.0, "range": 230.0, "salvo": 4,
-		"accuracy_mult": 0.85, "ammo_per_shot": 1, "role_fa": "۴ راکت ۶۰ تایی در هر رگبار",
+		"accuracy_mult": 1.0, "ammo_per_shot": 1, "role_fa": "۴ راکت ۶۰ تایی در هر رگبار",
 		"projectile_speed": 150.0, "accuracy": 0.75, "damage_type": "fire",
 		"damage_types": {"hull": 0.5, "deck": 0.25, "sail": 0.15, "mast": 0.1},
 		"wind_effect": 0.30, "movement_effect": 0.15,

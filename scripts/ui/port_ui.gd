@@ -2,7 +2,7 @@ extends CanvasLayer
 ## رابط کاربری بندر: انتخاب کشتی و مأموریت، بارگیری غذا و آب، تعمیر، دریافت غنیمت و ذخیره بازی.
 ## دکمهٔ «؟» آموزش بازی را باز می‌کند و مدل سه‌بعدی کشتی انتخاب‌شده پیش‌نمایش داده می‌شود.
 
-signal voyage_requested(mission_key: String, ship_id: String)
+signal voyage_requested(mission_key: String, ship_id: String, food_amount: int, water_amount: int)
 signal save_requested
 
 const SHIP_SCENE := preload("res://scenes/ships/Ship.tscn")
@@ -10,6 +10,8 @@ const SHIP_SCENE := preload("res://scenes/ships/Ship.tscn")
 var state: GameState = null
 var selected_ship_id := ""
 var selected_mission_id := ""
+var _prep_food := -1
+var _prep_water := -1
 var _report: Dictionary = {}
 var _message := ""
 var _message_label: Label = null
@@ -80,6 +82,7 @@ func _build() -> void:
 	main.add_child(body)
 	body.add_child(_build_ships_panel())
 	body.add_child(_build_missions_panel())
+	main.add_child(_build_crew_panel())
 
 
 func _build_header() -> Control:
@@ -89,9 +92,9 @@ func _build_header() -> Control:
 	var row := UiKit.hbox(12)
 	col.add_child(row)
 	row.add_child(UiKit.label("دریانوردان", 24, UiKit.COL_GOLD))
-	var info := "بندر: %s  |  سطح بندر: %d  |  سکه: %d  |  تجربه: %d  |  سفرهای موفق: %d" % [
+	var info := "بندر: %s  |  سطح بندر: %d  |  سکه: %d  |  تجربه: %d  |  سفرهای موفق: %d  |  شهرت: %d" % [
 		state.harbor.name_fa, state.harbor.level, state.harbor.get_amount("coin"),
-		int(state.player.get("xp", 0)), int(state.player.get("missions_completed", 0))]
+		int(state.player.get("xp", 0)), int(state.player.get("missions_completed", 0)), int(state.player.get("reputation", 100))]
 	row.add_child(UiKit.label(info, 16))
 	row.add_child(UiKit.spacer(true))
 	var help_btn := UiKit.button("؟", 22, Vector2(48, 44))
@@ -163,7 +166,7 @@ func _build_ship_preview(cls: String) -> Control:
 	vp.size = Vector2i(520, 170)
 	vp.own_world_3d = true
 	vp.transparent_bg = false
-	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.msaa_3d = QualitySettings.new().get_setting("msaa", 0)
 	var container := SubViewportContainer.new()
 	container.stretch = true
 	container.custom_minimum_size = Vector2(0, 130)
@@ -273,6 +276,57 @@ func _build_report_banner() -> Control:
 		lines.append("شناسه تراکنش غنیمت: %s" % str(r.get("transaction_id", "")))
 	v.add_child(UiKit.wrap_label("  |  ".join(lines), 14, UiKit.COL_DIM, 600.0))
 	return p
+
+
+func _build_crew_panel() -> Control:
+	var p := UiKit.panel()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := UiKit.vbox(6)
+	p.add_child(v)
+	v.add_child(UiKit.label("خدمه کشتی انتخاب‌شده", 19, UiKit.COL_GOLD))
+	if not state.ships.has(selected_ship_id):
+		v.add_child(UiKit.wrap_label("کشتی‌ای انتخاب نشده است.", 14, UiKit.COL_DIM))
+		return p
+	var cap: int = state.crew_capacity(selected_ship_id)
+	var total: int = state.ship_crew(selected_ship_id)
+	v.add_child(UiKit.wrap_label("تعداد کل: %d / %d  |  ظرفیت کشتی: %d" % [total, cap, cap], 15, UiKit.COL_TEXT))
+	var c: Dictionary = state.crew_counts(selected_ship_id)
+	var losses: Dictionary = state.crew_losses(selected_ship_id)
+	var loss_total := 0
+	for t in GameData.CREW_TYPE_ORDER:
+		loss_total += int(losses.get(t, 0))
+	v.add_child(UiKit.wrap_label("مهارت/روحیه/سلامتی: ۱۰۰٪ (پیش‌فرض)  |  تلفات کل: %d" % loss_total, 13, UiKit.COL_DIM))
+	for t in GameData.CREW_TYPE_ORDER:
+		var info: Dictionary = GameData.CREW_TYPES[t]
+		var row := UiKit.hbox(8)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(row)
+		row.add_child(UiKit.label(str(info["name_fa"]), 14, UiKit.COL_TEXT))
+		row.add_child(UiKit.label("تعداد: %d" % int(c.get(t, 0)), 13, UiKit.COL_DIM))
+		row.add_child(UiKit.label("تلفات: %d" % int(losses.get(t, 0)), 13, UiKit.COL_BAD))
+		row.add_child(UiKit.spacer(true))
+		var cost: int = int(info["cost"])
+		var btn := UiKit.button("استخدام (%d سکه)" % cost, 13, Vector2(150, 34))
+		btn.pressed.connect(func() -> void: _hire_crew(selected_ship_id, t))
+		row.add_child(btn)
+	if loss_total > 0:
+		var loss_parts := []
+		for t in GameData.CREW_TYPE_ORDER:
+			if int(losses.get(t, 0)) > 0:
+				loss_parts.append("%s %d" % [str(GameData.CREW_TYPES[t]["name_fa"]), int(losses.get(t, 0))])
+		v.add_child(UiKit.wrap_label("تلفات ثبت‌شده: " + "، ".join(loss_parts), 13, UiKit.COL_BAD))
+	return p
+
+
+func _hire_crew(ship_id: String, crew_type: String) -> void:
+	var res := state.hire_crew(ship_id, crew_type, 1)
+	if bool(res.get("ok", false)):
+		_message = "%s استخدام شد (%d سکه)." % [str(GameData.CREW_TYPES[crew_type]["name_fa"]), int(res["cost"])]
+		if SaveManager.save_state(state):
+			_message += " (بازی ذخیره شد)"
+	else:
+		_message = str(res.get("reason", "استخدام ناموفق"))
+	_build()
 
 
 func _build_ships_panel() -> Control:
@@ -407,17 +461,99 @@ func _build_missions_panel() -> Control:
 	cards.add_child(_build_traders_banner())
 
 	var need := state.planned_supplies(selected_ship_id, selected_mission_id)
-	var can_load: bool = state.harbor.can_afford(need)
 	var mission: Dictionary = GameData.MISSIONS[selected_mission_id]
 	var ship_def: Dictionary = GameData.SHIPS[str(state.ships[selected_ship_id]["class"])]
 	var storm_note := " + ۲۵٪ طوفان" if str(mission["weather"]) == "storm" else ""
+	var food_cap := state.ship_food_capacity(selected_ship_id)
+	var water_cap := state.ship_water_capacity(selected_ship_id)
+	if _prep_food < 0:
+		_prep_food = clampi(int(need["food"]), 0, food_cap)
+	if _prep_water < 0:
+		_prep_water = clampi(int(need["water"]), 0, water_cap)
+	_prep_food = clampi(_prep_food, 0, food_cap)
+	_prep_water = clampi(_prep_water, 0, water_cap)
+	var weight_cap := state.ship_cargo_capacity(selected_ship_id)
+	var cargo_weight := _prep_food * 2 + _prep_water * 2 + int(state.equipment_weight(selected_ship_id))
+	var valid := _prep_food > 0 and _prep_water > 0 and _prep_food <= food_cap and _prep_water <= water_cap and cargo_weight <= weight_cap and state.harbor.can_afford({"food": _prep_food, "water": _prep_water})
 	v.add_child(UiKit.wrap_label("راهنما: رنگ‌ها و گلوله‌ها را در سفر ببین؛ اگر در برد سلاح باشی خدمه خودکار شلیک می‌کنند و در پایان سفر ریز پاداش‌ها را می‌بینی.", 13, UiKit.COL_DIM))
-	v.add_child(UiKit.wrap_label("آذوقه لازم این سفر (کشتی %s، خدمه %d، زمان برنامه %d دقیقه%s): غذا %d، آب %d" % [
-		str(ship_def["name_fa"]), int(ship_def["crew"]), int(mission["planned_minutes"]), storm_note, int(need["food"]), int(need["water"])], 15))
-	if not can_load:
-		v.add_child(UiKit.wrap_label("غذا یا آب کافی در انبار بندر نیست.", 14, UiKit.COL_BAD))
+	v.add_child(UiKit.wrap_label("آذوقه لازم این سفر (کشتی %s، خدمه %d، زمان برنامه %d دقیقه%s): غذا %d، آب %d  |  ظرفیت: غذا %d، آب %d" % [
+		str(ship_def["name_fa"]), int(ship_def["crew"]), int(mission["planned_minutes"]), storm_note, int(need["food"]), int(need["water"]), food_cap, water_cap], 15))
+	# آماده‌سازی پیش از سفر
+	var prep_panel := UiKit.panel(UiKit.COL_PANEL_LIGHT, UiKit.COL_BORDER, 1)
+	v.add_child(prep_panel)
+	var prep := UiKit.vbox(4)
+	prep_panel.add_child(prep)
+	prep.add_child(UiKit.label("آماده‌سازی کشتی", 17, UiKit.COL_GOLD))
+	var food_row := UiKit.hbox(8)
+	prep.add_child(food_row)
+	food_row.add_child(UiKit.label("مقدار غذا", 14))
+	var food_spin := SpinBox.new()
+	food_spin.min_value = 0
+	food_spin.max_value = food_cap
+	food_spin.value = _prep_food
+	food_spin.step = 1
+	food_spin.value_changed.connect(func(val: float) -> void:
+		_prep_food = int(val)
+		_build())
+	food_row.add_child(food_spin)
+	var water_row := UiKit.hbox(8)
+	prep.add_child(water_row)
+	water_row.add_child(UiKit.label("مقدار آب", 14))
+	var water_spin := SpinBox.new()
+	water_spin.min_value = 0
+	water_spin.max_value = water_cap
+	water_spin.value = _prep_water
+	water_spin.step = 1
+	water_spin.value_changed.connect(func(val: float) -> void:
+		_prep_water = int(val)
+		_build())
+	water_row.add_child(water_spin)
+	prep.add_child(UiKit.wrap_label("وزن بار: %d / %d  |  تجهیزات نصب‌شده: %d" % [cargo_weight, weight_cap, int(state.equipment_weight(selected_ship_id))], 14))
+	if not state.harbor.can_afford({"food": _prep_food, "water": _prep_water}):
+		prep.add_child(UiKit.wrap_label("غذا یا آب کافی در انبار بندر نیست.", 14, UiKit.COL_BAD))
+	if cargo_weight > weight_cap:
+		prep.add_child(UiKit.wrap_label("وزن بار بیش از ظرفیت است.", 14, UiKit.COL_BAD))
+	if _prep_food <= 0 or _prep_water <= 0:
+		prep.add_child(UiKit.wrap_label("بدون آذوقه یا آب سفر شروع نمی‌شود.", 14, UiKit.COL_BAD))
+	# فروشگاه تجهیزات (خرید/ارتقاء)
+	var shop := UiKit.vbox(4)
+	prep.add_child(UiKit.label("فروشگاه تجهیزات (خرید/ارتقاء)", 15, UiKit.COL_GOLD))
+	var shop_scroll := ScrollContainer.new()
+	shop_scroll.custom_minimum_size = Vector2(0, 120)
+	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	prep.add_child(shop_scroll)
+	var shop_list := UiKit.vbox(4)
+	shop_scroll.add_child(shop_list)
+	for item_key in GameData.EQUIPMENT_ORDER:
+		var def: Dictionary = GameData.EQUIPMENT[item_key]
+		var owned: int = state.equipment_level(item_key)
+		var row := UiKit.hbox(6)
+		shop_list.add_child(row)
+		row.add_child(UiKit.label("%s (%s)" % [str(def["name_fa"]), str(def["category"])], 13))
+		row.add_child(UiKit.label("سطح %d/%d" % [owned, int(def["levels"])], 12, UiKit.COL_DIM))
+		var price := 0
+		if owned < int(def["levels"]):
+			price = GameData.equipment_price(item_key, owned + 1)
+			var buy_btn := UiKit.button("خرید/ارتقاء (%d)" % price, 12, Vector2(150, 30))
+			buy_btn.pressed.connect(func() -> void:
+				var res := state.upgrade_equipment(item_key, selected_ship_id)
+				if bool(res.get("ok", false)):
+					_message = "تجهیز خریداری/ارتقاء شد."
+				else:
+					_message = str(res.get("reason", "ناموفق"))
+				_build())
+			row.add_child(buy_btn)
+		var inst_btn := UiKit.button("نصب", 12, Vector2(70, 30))
+		inst_btn.pressed.connect(func() -> void:
+			var res := state.install_equipment(selected_ship_id, item_key)
+			if bool(res.get("ok", false)):
+				_message = "تجهیز نصب شد."
+			else:
+				_message = str(res.get("reason", "ناموفق"))
+			_build())
+		row.add_child(inst_btn)
 	var sail_btn := UiKit.button("بارگیری و حرکت به‌سوی مأموریت", 20, Vector2(0, 62))
-	sail_btn.disabled = not can_load
+	sail_btn.disabled = not valid
 	sail_btn.pressed.connect(_on_sail_pressed)
 	v.add_child(sail_btn)
 	_message_label = UiKit.wrap_label(_message, 15, UiKit.COL_WARN)
@@ -474,6 +610,8 @@ func _select_ship(sid: String) -> void:
 	if sid == selected_ship_id or not state.ships.has(sid):
 		return
 	selected_ship_id = sid
+	_prep_food = -1
+	_prep_water = -1
 	_build()
 
 
@@ -485,7 +623,7 @@ func _select_mission(mk: String) -> void:
 
 
 func _on_sail_pressed() -> void:
-	voyage_requested.emit(selected_mission_id, selected_ship_id)
+	voyage_requested.emit(selected_mission_id, selected_ship_id, _prep_food, _prep_water)
 
 
 func _repair_ship(sid: String) -> void:

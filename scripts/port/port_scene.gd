@@ -49,23 +49,27 @@ func _build_environment() -> void:
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
 	add_child(sun)
+	var _q := QualitySettings.new()
+	_q.apply_to_environment(env, sun)
+	_q.apply_to_viewport(get_viewport())
 
 
 func _build_water() -> void:
 	var water := WaterPlane.create("clear", 0.45, 2600.0)
 	_water_mat = water.material_override as ShaderMaterial
+	QualitySettings.new().apply_water(_water_mat)
 	add_child(water)
 
 
 func _build_harbor() -> void:
-	var m_sand := MeshKit.material(Color(0.80, 0.72, 0.55), 1.0)
-	var m_wood := MeshKit.material(Color(0.50, 0.36, 0.22), 0.95)
-	var m_wood_dark := MeshKit.material(Color(0.36, 0.25, 0.15), 0.95)
-	var m_wall := MeshKit.material(Color(0.90, 0.85, 0.74), 0.95)
-	var m_wall2 := MeshKit.material(Color(0.82, 0.70, 0.52), 0.95)
+	var m_sand := MeshKit.pbr_material("res://assets/textures/pbr/stone_diff.jpg", "res://assets/textures/pbr/stone_nor.jpg", "res://assets/textures/pbr/stone_rough.jpg", "", "res://assets/textures/pbr/stone_ao.jpg", Color(0.80, 0.72, 0.55), 1.0, 0.0, Vector3(4, 4, 1))
+	var m_wood := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.50, 0.36, 0.22), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_wood_dark := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.36, 0.25, 0.15), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_wall := MeshKit.pbr_material("res://assets/textures/pbr/stone_diff.jpg", "res://assets/textures/pbr/stone_nor.jpg", "res://assets/textures/pbr/stone_rough.jpg", "", "res://assets/textures/pbr/stone_ao.jpg", Color(0.90, 0.85, 0.74), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_wall2 := MeshKit.pbr_material("res://assets/textures/pbr/stone_diff.jpg", "res://assets/textures/pbr/stone_nor.jpg", "res://assets/textures/pbr/stone_rough.jpg", "", "res://assets/textures/pbr/stone_ao.jpg", Color(0.82, 0.70, 0.52), 1.0, 0.0, Vector3(2, 2, 1))
 	var m_roof := MeshKit.material(Color(0.66, 0.32, 0.22), 0.90)
 	var m_roof2 := MeshKit.material(Color(0.35, 0.45, 0.52), 0.90)
-	var m_stone := MeshKit.material(Color(0.72, 0.70, 0.64), 0.95)
+	var m_stone := MeshKit.pbr_material("res://assets/textures/pbr/stone_diff.jpg", "res://assets/textures/pbr/stone_nor.jpg", "res://assets/textures/pbr/stone_rough.jpg", "", "res://assets/textures/pbr/stone_ao.jpg", Color(0.72, 0.70, 0.64), 1.0, 0.0, Vector3(2, 2, 1))
 
 	# خشکی و ساحل
 	MeshKit.box(self, Vector3(340.0, 3.0, 120.0), Vector3(0.0, 0.6, 88.0), m_sand)

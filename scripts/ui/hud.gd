@@ -86,6 +86,12 @@ func _refresh() -> void:
 	_lbl_supplies.text = "آذوقه باقی‌مانده: غذا %d از %d  |  آب %d از %d" % [
 		int(left["food"]), int(session.supplies_loaded.get("food", 0)),
 		int(left["water"]), int(session.supplies_loaded.get("water", 0))]
+	var cap := int(GameData.SHIPS.get(sim.ship_class, {}).get("crew_capacity", sim.crew))
+	var loss_total := 0
+	for k in sim.crew_casualties:
+		loss_total += int(sim.crew_casualties[k])
+	_lbl_crew.text = "خدمه: %d/%d  |  پاروزن %d  توپچی %d  سرباز %d  |  تلفات %d" % [
+		sim.crew, cap, sim.oarsmen, sim.gunners, sim.marines, loss_total]
 	var mission: Dictionary = session.mission
 	_lbl_mission.text = "مأموریت: %s" % str(mission.get("name_fa", ""))
 	_lbl_goal.text = "هدف: %s" % session.mission_goal_text()
@@ -220,6 +226,33 @@ func _refresh() -> void:
 	_btn_cam.disabled = is_modal_open()
 	_btn_help.disabled = is_modal_open()
 	_btn_exit.disabled = is_modal_open()
+	var board_target: ShipSim = sim.target
+	if board_target == null or not board_target.alive:
+		board_target = session.nearest_alive_enemy()
+	if board_target != null:
+		_btn_board.visible = true
+		var bdist := sim.pos.distance_to(board_target.pos)
+		var can := session.can_board(sim, board_target)
+		_btn_board.disabled = not can or is_modal_open() or not sim.alive
+		if bdist > session.boarding_range_value():
+			_btn_board.text = "تصرف (فاصله زیاد)"
+		elif int(sim.marines if sim.marines > 0 else sim.crew) <= 0:
+			_btn_board.text = "تصرف (سرباز کم)"
+		else:
+			_btn_board.text = "تصرف"
+	else:
+		_btn_board.visible = false
+	# دکمهٔ بالن جنگی
+	if _btn_balloon != null:
+		var bprog: Dictionary = session.balloon_reload_progress()
+		var ammo: int = int(bprog.get("ammo", 0))
+		if bool(bprog.get("loading", false)):
+			_btn_balloon.text = " بالن — %.1f ث" % float(bprog.get("left", 0.0))
+			_btn_balloon.disabled = true
+		else:
+			_btn_balloon.text = " بالن (%d مهمات)" % ammo
+			_btn_balloon.disabled = ammo <= 0 or not session.player.alive or is_modal_open() or session.player.target == null or not session.player.target.alive
+
 	for i in _reload_rows.size():
 		var prog: Dictionary = sim.weapon_reload_progress(i)
 		var rbar: UiBar = _reload_rows[i]["bar"]
@@ -243,6 +276,42 @@ func _refresh() -> void:
 			_log_label.text = log_text
 	if session.finished and _overlay == null and not session.result.is_empty():
 		_show_result()
+
+func _on_board_pressed() -> void:
+	var sim := session.player
+	var t: ShipSim = sim.target
+	if t == null or not t.alive:
+		t = session.nearest_alive_enemy()
+	if t == null:
+		return
+	var res := session.start_boarding(sim, t)
+	if not bool(res.get("ok", false)):
+		session.log_lines.append("تصرف: " + str(res.get("reason", "")))
+		return
+	session.log_lines.append("قلاب وصل شد؛ سربازان در حال عبور...")
+	var res2 := session.resolve_boarding(sim, t)
+	if bool(res2.get("captured", false)):
+		session.log_lines.append("کشتی تصرف شد و به ناوگان اضافه شد.")
+	else:
+		session.log_lines.append("مدافع پیروز شد؛ مهاجم عقب نشست.")
+	if sea != null and sea.has_method("start_boarding_visual"):
+		sea.start_boarding_visual(sim, t, bool(res2.get("captured", false)))
+
+
+func _on_balloon_pressed() -> void:
+	var sim := session.player
+	var t: ShipSim = sim.target
+	if t == null or not t.alive:
+		t = session.nearest_alive_enemy()
+	if t == null:
+		return
+	var res := session.start_balloon_attack(t)
+	if not bool(res.get("ok", false)):
+		session.log_lines.append("بالن: " + str(res.get("reason", "")))
+		return
+	session.log_lines.append("بالن جنگی به سوی «%s» اعزام شد." % t.name_fa)
+	if sea != null and sea.has_method("start_balloon_visual"):
+		sea.start_balloon_visual(str(res.get("id", "")))
 
 func _show_result() -> void:
 	if _overlay != null:

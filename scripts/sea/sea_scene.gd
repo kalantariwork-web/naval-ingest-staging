@@ -1,5 +1,14 @@
 extends "res://scripts/sea/sea_fx_base.gd"
 var settlement: Dictionary = {}
+var _boarding_soldiers: Array = []
+var _boarding_active := false
+var _boarding_timer := 0.0
+var _boarding_duration := 1.4
+var _boarding_captured := false
+var _boarding_attacker_start := Vector3.ZERO
+var _boarding_defender_pos := Vector3.ZERO
+var _boarding_attacker_fwd := Vector3.FORWARD
+var _boarding_defender_fwd := Vector3.FORWARD
 var _camera: Camera3D = null
 var _env: WorldEnvironment = null
 var _sun: DirectionalLight3D = null
@@ -14,6 +23,7 @@ var _cam_mouse_button := 0
 var _last_touch_msec := -100000
 var _time := 0.0
 var _clouds: Array = []
+var _balloon_visuals: Array = []
 func setup(p_session: VoyageSession) -> void:
 	session = p_session
 	_fx_rng.seed = 12345
@@ -26,6 +36,8 @@ func setup(p_session: VoyageSession) -> void:
 	_build_camera()
 	_apply_weather_visuals(session.weather.weather_key, true)
 	session.shot_fired.connect(_on_shot_fired)
+	if session.has_signal("balloon_attack_started"):
+		session.balloon_attack_started.connect(_on_balloon_attack_started)
 func _build_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -58,9 +70,14 @@ func _build_environment() -> void:
 	fill.light_color = Color(0.70, 0.82, 0.95)
 	fill.shadow_enabled = false
 	add_child(fill)
+	# اعمال سطح کیفیت ذخیره‌شده (سایه، نور، مه، AA)
+	var _q := QualitySettings.new()
+	_q.apply_to_environment(env, _sun)
+	_q.apply_to_viewport(get_viewport())
 func _build_water() -> void:
 	var water := WaterPlane.create(session.weather.weather_key, session.weather.wind_strength, 3200.0)
 	_water_mat = water.material_override as ShaderMaterial
+	QualitySettings.new().apply_water(_water_mat)
 	add_child(water)
 func _build_route() -> void:
 	var m_stone := MeshKit.material(Color(0.50, 0.49, 0.45), 0.95)
@@ -157,6 +174,65 @@ func _build_ships() -> void:
 		add_child(v)
 		v.setup(e)
 		_enemy_views.append(v)
+	for t in session.traders:
+		var v = SHIP_SCENE.instantiate()
+		add_child(v)
+		v.setup(t)
+		_enemy_views.append(v)
+func start_boarding_visual(attacker: ShipSim, defender: ShipSim, captured: bool) -> void:
+	_clear_boarding_soldiers()
+	_boarding_active = true
+	_boarding_timer = 0.0
+	_boarding_captured = captured
+	_boarding_attacker_start = Vector3(attacker.pos.x, 1.0, attacker.pos.y)
+	_boarding_defender_pos = Vector3(defender.pos.x, 1.0, defender.pos.y)
+	_boarding_attacker_fwd = Vector3(cos(attacker.heading), 0.0, sin(attacker.heading))
+	_boarding_defender_fwd = Vector3(cos(defender.heading), 0.0, sin(defender.heading))
+	var a_count := clampi(attacker.marines if attacker.marines > 0 else attacker.crew, 1, 8)
+	var d_count := clampi(defender.marines if defender.marines > 0 else defender.crew, 1, 8)
+	var mat_a := MeshKit.material(Color(0.25, 0.55, 0.90), 1.0)
+	var mat_d := MeshKit.material(Color(0.90, 0.30, 0.25), 1.0)
+	for i in a_count:
+		var lat := (float(i) - float(a_count - 1) * 0.5) * 0.7
+		var lat_vec := Vector3(-_boarding_attacker_fwd.z, 0.0, _boarding_attacker_fwd.x) * lat
+		var start_pos := _boarding_attacker_start + _boarding_attacker_fwd * 2.0 + lat_vec
+		var end_pos := _boarding_defender_pos + _boarding_defender_fwd * 1.2 + lat_vec * 0.5
+		var node := MeshInstance3D.new()
+		var mesh := CapsuleMesh.new()
+		mesh.radius = 0.22
+		mesh.height = 0.85
+		mesh.radial_segments = 6
+		mesh.rings = 2
+		node.mesh = mesh
+		node.material_override = mat_a
+		node.position = start_pos
+		add_child(node)
+		_boarding_soldiers.append({"node": node, "side": "a", "start": start_pos, "end": end_pos, "delay": float(i) * 0.06})
+	for i in d_count:
+		var lat := (float(i) - float(d_count - 1) * 0.5) * 0.7
+		var lat_vec := Vector3(-_boarding_defender_fwd.z, 0.0, _boarding_defender_fwd.x) * lat
+		var pos := _boarding_defender_pos + _boarding_defender_fwd * 1.8 + lat_vec
+		var node := MeshInstance3D.new()
+		var mesh := CapsuleMesh.new()
+		mesh.radius = 0.22
+		mesh.height = 0.85
+		mesh.radial_segments = 6
+		mesh.rings = 2
+		node.mesh = mesh
+		node.material_override = mat_d
+		node.position = pos
+		add_child(node)
+		_boarding_soldiers.append({"node": node, "side": "d", "start": pos, "end": pos, "delay": 0.0})
+
+
+func _clear_boarding_soldiers() -> void:
+	for s in _boarding_soldiers:
+		var node: Node3D = s["node"]
+		if is_instance_valid(node):
+			node.queue_free()
+	_boarding_soldiers.clear()
+
+
 func _build_fx() -> void:
 	_proj_root = Node3D.new()
 	_proj_root.name = "Projectiles"
@@ -251,12 +327,49 @@ func _process(delta: float) -> void:
 	_update_effects(delta)
 	_update_clouds(delta)
 	_update_camera(delta, false)
+	_update_boarding(delta)
+	_update_balloons(delta)
 func _update_clouds(delta: float) -> void:
 	for c in _clouds:
 		var node: Node3D = c["node"]
 		node.position.x += float(c["speed"]) * delta
 		if node.position.x > 900.0:
 			node.position.x = -900.0
+func _update_boarding(delta: float) -> void:
+	if not _boarding_active:
+		return
+	_boarding_timer += delta
+	for s in _boarding_soldiers:
+		var node: Node3D = s["node"]
+		if not is_instance_valid(node):
+			continue
+		if str(s["side"]) == "a":
+			var t0: float = float(s["delay"])
+			var p: float = clampf((_boarding_timer - t0) / _boarding_duration, 0.0, 1.0)
+			var pos: Vector3 = (s["start"] as Vector3).lerp(s["end"] as Vector3, p)
+			pos.y = 1.0 + sin(p * PI) * 1.6
+			node.position = pos
+		else:
+			node.position.y = 1.0 + sin(_boarding_timer * 4.0 + float(s.get("delay", 0.0)) * 10.0) * 0.15
+	if _boarding_timer >= _boarding_duration + 0.35:
+		_boarding_active = false
+		if not _boarding_captured:
+			_clear_boarding_soldiers()
+		else:
+			# سربازان باقی‌مانده روی عرشهٔ کشتی تصرف‌شده بمانند
+			for s in _boarding_soldiers:
+				if str(s["side"]) == "d":
+					var node: Node3D = s["node"]
+					if is_instance_valid(node):
+						node.queue_free()
+			# حذف سربازان دفاعی از آرایه
+			var kept := []
+			for s in _boarding_soldiers:
+				if str(s["side"]) == "a":
+					kept.append(s)
+			_boarding_soldiers = kept
+
+
 func _camera_base() -> Dictionary:
 	var sim: ShipSim = session.player
 	var slen: float = float(_player_view.ship_length())
@@ -270,7 +383,7 @@ func _camera_base() -> Dictionary:
 	return {
 		"fwd": fwd, "offset": base_h + Vector3(0.0, height, 0.0), "height": height,
 		"horiz": horiz, "elevation": atan2(height, horiz), "radius": sqrt(horiz * horiz + height * height),
-		"azimuth": atan2(base_h.z, base_h.x), "ahead": 18.0 + slen * 1.1,
+		"azimuth": atan2(base_h.z, base_h.x), "ahead": 12.0 + slen * 0.6,
 	}
 func orbit_camera(dx: float, dy: float) -> void:
 	if _player_view == null or session == null:
@@ -397,7 +510,7 @@ func _update_camera(delta: float, snap: bool) -> void:
 		_cam_look = look_want
 		_cam_ready = true
 	else:
-		var k := clampf(delta * 3.0, 0.0, 1.0)
+		var k := clampf(delta * 8.0, 0.0, 1.0)
 		_camera.position = _camera.position.lerp(want, k)
 		_cam_look = _cam_look.lerp(look_want, k)
 	_camera.look_at(_cam_look, Vector3.UP)
@@ -410,3 +523,234 @@ func confirm_voyage_end() -> void:
 	if session != null and session.finished and not _result_sent:
 		_result_sent = true
 		voyage_finished.emit(session.result)
+
+func _on_balloon_attack_started(info: Dictionary) -> void:
+	start_balloon_visual(str(info.get("id", "")))
+
+
+func start_balloon_visual(attack_id: String) -> void:
+	if attack_id == "":
+		return
+	for v in _balloon_visuals:
+		if str(v.get("id", "")) == attack_id:
+			return
+	var balloon := Node3D.new()
+	balloon.name = "Balloon_" + attack_id
+	# پوشش بالن
+	var env := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 4.0
+	sphere.height = 7.0
+	sphere.radial_segments = 16
+	sphere.rings = 8
+	env.mesh = sphere
+	var mat_env := MeshKit.material(Color(0.45, 0.12, 0.10), 0.9)
+	env.material_override = mat_env
+	env.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	balloon.add_child(env)
+	# نوار روشن
+	var band := MeshInstance3D.new()
+	var bs := SphereMesh.new()
+	bs.radius = 4.1
+	bs.height = 1.2
+	bs.radial_segments = 16
+	bs.rings = 4
+	band.mesh = bs
+	band.material_override = MeshKit.material(Color(0.82, 0.72, 0.55), 0.9)
+	band.position = Vector3(0.0, 0.5, 0.0)
+	balloon.add_child(band)
+	# سبد
+	var basket := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.1
+	cyl.bottom_radius = 1.3
+	cyl.height = 1.6
+	cyl.radial_segments = 8
+	cyl.rings = 1
+	basket.mesh = cyl
+	basket.material_override = MeshKit.material(Color(0.33, 0.22, 0.12), 0.95)
+	basket.position = Vector3(0.0, -5.5, 0.0)
+	balloon.add_child(basket)
+	# طناب‌ها
+	for i in 4:
+		var rope := MeshInstance3D.new()
+		var rc := CylinderMesh.new()
+		rc.top_radius = 0.05
+		rc.bottom_radius = 0.05
+		rc.height = 4.0
+		rc.radial_segments = 4
+		rc.rings = 1
+		rope.mesh = rc
+		rope.material_override = MeshKit.material(Color(0.6, 0.5, 0.35), 1.0)
+		var ang := float(i) * (PI * 0.5)
+		rope.position = Vector3(cos(ang) * 1.8, -3.2, sin(ang) * 1.8)
+		rope.rotation = Vector3(0.0, ang, 0.0)
+		balloon.add_child(rope)
+	# سایه روی آب
+	var shadow := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 5.0
+	sm.bottom_radius = 5.0
+	sm.height = 0.05
+	sm.radial_segments = 16
+	sm.rings = 1
+	shadow.mesh = sm
+	var smat := MeshKit.material(Color(0.0, 0.0, 0.0, 0.35), 1.0)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shadow.material_override = smat
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shadow)
+	# موقعیت اولیه: دور از صحنه
+	var start_pos := Vector3(-900.0, 90.0, -600.0)
+	balloon.position = start_pos
+	add_child(balloon)
+	_balloon_visuals.append({"id": attack_id, "balloon": balloon, "shadow": shadow, "bombs": [], "state": "approach", "center": Vector3.ZERO, "exploded": false})
+
+
+func _update_balloons(delta: float) -> void:
+	if session == null:
+		return
+	var to_remove := []
+	for v in _balloon_visuals:
+		var attack_id: String = str(v.get("id", ""))
+		var attack := _find_balloon_attack(attack_id)
+		if attack == null:
+			to_remove.append(v)
+			continue
+		var balloon: Node3D = v["balloon"]
+		var shadow: MeshInstance3D = v["shadow"]
+		var state: String = str(attack.get("state", "approach"))
+		v["state"] = state
+		var target_pos := Vector3.ZERO
+		var target_sim = null
+		if session != null:
+			target_sim = session._ship_by_id(str(attack.get("target_id", "")))
+		if target_sim != null:
+			target_pos = Vector3(target_sim.pos.x, 0.0, target_sim.pos.y)
+		if state == "approach":
+			var dest := target_pos + Vector3(0.0, 90.0, 0.0)
+			balloon.position = balloon.position.lerp(dest, clampf(delta * 0.6, 0.0, 1.0))
+		elif state == "bombing":
+			if v.get("center", Vector3.ZERO) == Vector3.ZERO:
+				var c: Vector2 = attack.get("center", Vector2.ZERO)
+				v["center"] = Vector3(c.x, 0.0, c.y)
+			var center: Vector3 = v["center"]
+			var hold := center + Vector3(0.0, 85.0, 0.0)
+			balloon.position = balloon.position.lerp(hold, clampf(delta * 1.2, 0.0, 1.0))
+			# بمب‌های جدید
+			var bombs: Array = attack.get("bombs", [])
+			var visuals: Array = v["bombs"]
+			while visuals.size() < bombs.size():
+				var idx := visuals.size()
+				var bomb_node := MeshInstance3D.new()
+				var sm := SphereMesh.new()
+				sm.radius = 0.9
+				sm.height = 1.8
+				sm.radial_segments = 8
+				sm.rings = 4
+				bomb_node.mesh = sm
+				bomb_node.material_override = MeshKit.material(Color(0.15, 0.15, 0.15), 1.0)
+				bomb_node.position = balloon.position
+				add_child(bomb_node)
+				visuals.append({"node": bomb_node, "bomb": bombs[idx], "start": balloon.position, "center": v["center"]})
+			# به‌روزرسانی بمب‌ها
+			for b in visuals:
+				var node: MeshInstance3D = b["node"]
+				if not is_instance_valid(node):
+					continue
+				var bomb: Dictionary = b["bomb"]
+				var impact_time: float = float(bomb.get("impact_time", 0.0))
+				# زمان نسبی: بمب در حال سقوط
+				# تخمین پیشرفت بر اساس زمان جهانی
+				var centerp: Vector3 = b["center"]
+				var off: Vector2 = (bomb.get("offset", Vector2.ZERO) as Vector2)
+				var target_pos_bomb := centerp + Vector3(off.x, 0.0, off.y)
+				# پیشرفت سقوط: اگر impact_time گذشته، روی آب
+				var nowr: float = session._balloon_real_elapsed
+				var fall_time: float = float(attack.get("def", {}).get("bomb_fall_time", 1.0))
+				var drop_time: float = impact_time - fall_time
+				var p: float = clampf((nowr - drop_time) / maxf(0.01, fall_time), 0.0, 1.0)
+				node.position = b["start"].lerp(Vector3(target_pos_bomb.x, 0.3, target_pos_bomb.z), p)
+				node.scale = Vector3.ONE * (1.0 - 0.3 * p)
+				if p >= 1.0 and not bool(b.get("exploded", false)):
+					b["exploded"] = true
+					_spawn_balloon_explosion(node.position)
+					node.visible = false
+		elif state == "done":
+			# خروج بالن
+			balloon.position = balloon.position.lerp(Vector3(900.0, 120.0, 600.0), clampf(delta * 0.5, 0.0, 1.0))
+			if balloon.position.distance_to(Vector3(900.0, 120.0, 600.0)) < 50.0:
+				to_remove.append(v)
+		# سایه
+		if is_instance_valid(shadow):
+			shadow.position = Vector3(balloon.position.x, 0.05, balloon.position.z)
+			var h: float = balloon.position.y
+			var s: float = clampf(1.0 - (h - 20.0) / 120.0, 0.3, 1.0)
+			shadow.scale = Vector3(s, 1.0, s)
+	for v in to_remove:
+		_remove_balloon_visual(v)
+		_balloon_visuals.erase(v)
+
+
+func _find_balloon_attack(attack_id: String) -> Dictionary:
+	if session == null:
+		return {}
+	for a in session.balloon_attacks:
+		if str(a.get("id", "")) == attack_id:
+			return a
+	return {}
+
+
+func _spawn_balloon_explosion(pos: Vector3) -> void:
+	var node := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 10
+	sphere.rings = 5
+	node.mesh = sphere
+	var mat := MeshKit.emissive_material(Color(1.0, 0.6, 0.2), 2.0)
+	node.material_override = mat
+	node.position = pos
+	add_child(node)
+	# موج آب ساده
+	var ripple := MeshInstance3D.new()
+	var rcyl := CylinderMesh.new()
+	rcyl.top_radius = 1.0
+	rcyl.bottom_radius = 1.0
+	rcyl.height = 0.1
+	rcyl.radial_segments = 16
+	rcyl.rings = 1
+	ripple.mesh = rcyl
+	var rmat := MeshKit.material(Color(0.9, 0.95, 1.0, 0.4), 1.0)
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ripple.material_override = rmat
+	ripple.position = Vector3(pos.x, 0.05, pos.z)
+	add_child(ripple)
+	# انیمیشن ساده با تایمر
+	var t := get_tree().create_timer(1.2)
+	t.timeout.connect(func():
+		if is_instance_valid(node):
+			node.queue_free()
+		if is_instance_valid(ripple):
+			ripple.queue_free()
+	)
+	# بزرگ شدن
+	var tw := create_tween()
+	tw.tween_property(node, "scale", Vector3(3.5, 3.5, 3.5), 0.6)
+	tw.parallel().tween_property(node, "position:y", pos.y + 4.0, 0.6)
+	var tw2 := create_tween()
+	tw2.tween_property(ripple, "scale", Vector3(6.0, 1.0, 6.0), 0.8)
+
+
+func _remove_balloon_visual(v: Dictionary) -> void:
+	var balloon: Node3D = v.get("balloon", null)
+	if is_instance_valid(balloon):
+		balloon.queue_free()
+	var shadow: Node3D = v.get("shadow", null)
+	if is_instance_valid(shadow):
+		shadow.queue_free()
+	for b in v.get("bombs", []):
+		var node: Node3D = b.get("node", null)
+		if is_instance_valid(node):
+			node.queue_free()

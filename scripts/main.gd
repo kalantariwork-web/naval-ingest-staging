@@ -66,10 +66,10 @@ func _on_save_requested() -> void:
 		_ui.set_message("بازی ذخیره شد." if ok else "ذخیره بازی ناموفق بود.")
 
 
-func _on_voyage_requested(mission_key: String, ship_id: String) -> void:
+func _on_voyage_requested(mission_key: String, ship_id: String, food_amount: int = -1, water_amount: int = -1) -> void:
 	# ذخیره قبل از بارگیری: اگر بازی وسط سفر بسته شود، بازگشت به بندر با انبار کامل است.
 	SaveManager.save_state(state)
-	var res := state.load_supplies(ship_id, mission_key)
+	var res := state.load_supplies(ship_id, mission_key, food_amount, water_amount)
 	if not bool(res.get("ok", false)):
 		if _ui != null and _ui.has_method("set_message"):
 			_ui.set_message("بارگیری ناموفق: %s" % str(res.get("reason", "")))

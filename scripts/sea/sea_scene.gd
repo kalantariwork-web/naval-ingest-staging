@@ -16,6 +16,7 @@ var _camera: Camera3D = null
 var _env: WorldEnvironment = null
 var _between_overlay: Control = null
 var _sun: DirectionalLight3D = null
+var _lantern_light: OmniLight3D = null
 var _water_mat: ShaderMaterial = null
 var _current_weather := ""
 var _result_sent := false
@@ -78,19 +79,22 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.18, 0.42, 0.72)
-	sm.sky_horizon_color = Color(0.72, 0.84, 0.92)
-	sm.ground_bottom_color = Color(0.12, 0.24, 0.30)
-	sm.ground_horizon_color = Color(0.72, 0.84, 0.92)
-	sm.sky_curve = 0.16
+	sm.sky_top_color = Color(0.10, 0.30, 0.70)
+	sm.sky_horizon_color = Color(0.74, 0.84, 0.94)
+	sm.ground_bottom_color = Color(0.08, 0.18, 0.24)
+	sm.ground_horizon_color = Color(0.74, 0.84, 0.94)
+	sm.sky_curve = 0.18
 	sm.ground_curve = 0.06
-	sm.sun_angle_max = 28.0
-	sm.sun_curve = 0.10
+	sm.sun_angle_max = 30.0
+	sm.sun_curve = 0.08
+	sm.sky_cover = _make_cloud_texture()
+	sm.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.18)
 	sm.use_debanding = true
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color(0.86, 0.80, 0.70)
 	env.ambient_light_energy = 0.95
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
@@ -104,7 +108,7 @@ func _build_environment() -> void:
 	add_child(_env)
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.rotation_degrees = Vector3(-48.0, -40.0, 0.0)
+	_sun.rotation_degrees = Vector3(-32.0, -40.0, 0.0)
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.02
 	_sun.shadow_normal_bias = 0.8
@@ -169,7 +173,7 @@ func _build_route() -> void:
 	MeshKit.cylinder(self, 2.0, 2.4, 3.0, Vector3(-58.0, 24.0, -18.0), m_roof, Vector3.ZERO, 10)
 	MeshKit.sphere(self, 1.3, Vector3(-58.0, 25.7, -18.0), m_lantern, -1.0, 8)
 	MeshKit.cylinder(self, 0.0, 2.1, 2.4, Vector3(-58.0, 27.9, -18.0), m_roof, Vector3.ZERO, 10)
-	var _lantern_light := OmniLight3D.new()
+	_lantern_light = OmniLight3D.new()
 	_lantern_light.name = "LanternLight"
 	_lantern_light.position = Vector3(-58.0, 26.0, -18.0)
 	_lantern_light.light_color = Color(1.0, 0.82, 0.42)
@@ -412,6 +416,7 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 	var fog_density := 0.0004
 	var fog_color := Color(0.72, 0.82, 0.90)
 	var ambient := 0.95
+	var cloud_alpha := 0.18
 	match key:
 		"cloudy":
 			top = Color(0.34, 0.44, 0.54)
@@ -421,6 +426,7 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 			fog_density = 0.0008
 			fog_color = Color(0.70, 0.75, 0.80)
 			ambient = 0.88
+			cloud_alpha = 0.55
 		"fog":
 			top = Color(0.62, 0.67, 0.70)
 			horizon = Color(0.74, 0.77, 0.78)
@@ -429,6 +435,7 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 			fog_density = 0.0055
 			fog_color = Color(0.76, 0.79, 0.80)
 			ambient = 0.82
+			cloud_alpha = 0.35
 		"storm":
 			top = Color(0.06, 0.08, 0.12)
 			horizon = Color(0.20, 0.24, 0.30)
@@ -437,10 +444,12 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 			fog_density = 0.0040
 			fog_color = Color(0.22, 0.26, 0.30)
 			ambient = 0.55
+			cloud_alpha = 0.90
 	sm.sky_top_color = top
 	sm.sky_horizon_color = horizon
 	sm.ground_horizon_color = horizon
 	sm.ground_bottom_color = ground
+	sm.sky_cover_modulate = Color(1.0, 1.0, 1.0, cloud_alpha)
 	_sun.light_energy = sun_energy
 	_sun.light_color = sun_color
 	_sun.shadow_enabled = key == "clear" or key == "cloudy"
@@ -464,6 +473,8 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 	env.fog_density = fog_density
 	env.fog_light_color = fog_color
 	env.ambient_light_energy = ambient
+	if _lantern_light != null:
+		_lantern_light.light_energy = 2.5 if env_key == "night" else 0.0
 	WaterPlane.apply_weather(_water_mat, key, session.weather.wind_strength)
 func _update_between_waves_overlay() -> void:
 	if session == null:
@@ -1241,3 +1252,16 @@ func _remove_balloon_visual(v: Dictionary) -> void:
 		var node: Node3D = b.get("node", null)
 		if is_instance_valid(node):
 			node.queue_free()
+
+static func _make_cloud_texture() -> Texture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.frequency = 0.0035
+	noise.fractal_octaves = 4
+	var tex := NoiseTexture2D.new()
+	tex.noise = noise
+	tex.width = 512
+	tex.height = 512
+	tex.seamless = true
+	return tex

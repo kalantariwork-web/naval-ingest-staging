@@ -53,15 +53,22 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.22, 0.47, 0.74)
-	sm.sky_horizon_color = Color(0.76, 0.84, 0.90)
-	sm.ground_bottom_color = Color(0.10, 0.20, 0.26)
-	sm.ground_horizon_color = Color(0.76, 0.84, 0.90)
-	sm.sun_angle_max = 18.0
+	sm.sky_top_color = Color(0.10, 0.30, 0.70)
+	sm.sky_horizon_color = Color(0.74, 0.84, 0.94)
+	sm.ground_bottom_color = Color(0.08, 0.18, 0.24)
+	sm.ground_horizon_color = Color(0.74, 0.84, 0.94)
+	sm.sky_curve = 0.18
+	sm.ground_curve = 0.06
+	sm.sun_angle_max = 30.0
+	sm.sun_curve = 0.08
+	sm.sky_cover = _make_cloud_texture()
+	sm.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.18)
+	sm.use_debanding = true
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color(0.86, 0.80, 0.70)
 	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
@@ -75,7 +82,7 @@ func _build_environment() -> void:
 	_sun = DirectionalLight3D.new()
 	var sun := _sun
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
+	sun.rotation_degrees = Vector3(-30.0, -35.0, 0.0)
 	sun.light_energy = 1.15
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
@@ -312,3 +319,16 @@ func apply_quality(q = null) -> void:
 	_quality.apply_to_viewport(get_viewport())
 	if _water_mat != null:
 		_quality.apply_water(_water_mat)
+
+static func _make_cloud_texture() -> Texture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.frequency = 0.0035
+	noise.fractal_octaves = 4
+	var tex := NoiseTexture2D.new()
+	tex.noise = noise
+	tex.width = 512
+	tex.height = 512
+	tex.seamless = true
+	return tex

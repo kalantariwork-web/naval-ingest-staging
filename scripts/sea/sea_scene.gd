@@ -1,4 +1,5 @@
 extends "res://scripts/sea/sea_fx_base.gd"
+const MaterialLibrary = preload("res://scripts/graphics/material_library.gd")
 var settlement: Dictionary = {}
 var _boarding_soldiers: Array = []
 var _boarding_active := false
@@ -76,6 +77,10 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.18, 0.42, 0.72)
+	sm.sky_horizon_color = Color(0.72, 0.84, 0.92)
+	sm.ground_bottom_color = Color(0.12, 0.24, 0.30)
+	sm.ground_horizon_color = Color(0.72, 0.84, 0.92)
 	sm.sky_curve = 0.16
 	sm.ground_curve = 0.06
 	sm.sun_angle_max = 28.0
@@ -132,17 +137,17 @@ func apply_quality(q = null) -> void:
 		_quality.apply_water(_water_mat)
 	_last_quality_level = _quality.current_level
 func _build_route() -> void:
-	var m_stone := MeshKit.material(Color(0.50, 0.49, 0.45), 0.95)
-	var m_stone_dark := MeshKit.material(Color(0.36, 0.35, 0.33), 0.95)
+	var m_stone := MaterialLibrary.get_material("coral_a", Color(0.50, 0.49, 0.45), Vector3(2, 2, 1))
+	var m_stone_dark := MaterialLibrary.get_material("limestone_b", Color(0.36, 0.35, 0.33), Vector3(2, 2, 1))
 	var m_red := MeshKit.material(Color(0.75, 0.22, 0.18), 0.80)
 	var m_green := MeshKit.material(Color(0.20, 0.60, 0.35), 0.80)
-	var m_wood := MeshKit.material(Color(0.48, 0.35, 0.22), 0.95)
-	var m_wood_dark := MeshKit.material(Color(0.33, 0.24, 0.15), 0.95)
-	var m_sand := MeshKit.material(Color(0.82, 0.74, 0.56), 1.0)
-	var m_sand_wet := MeshKit.material(Color(0.70, 0.62, 0.46), 1.0)
-	var m_grass := MeshKit.material(Color(0.30, 0.44, 0.22), 0.95)
-	var m_wall := MeshKit.material(Color(0.88, 0.83, 0.72), 0.95)
-	var m_roof := MeshKit.material(Color(0.64, 0.30, 0.21), 0.90)
+	var m_wood := MaterialLibrary.get_material("wood_sea_a", Color(0.48, 0.35, 0.22), Vector3(2, 2, 1))
+	var m_wood_dark := MaterialLibrary.get_material("wood_sea_b", Color(0.33, 0.24, 0.15), Vector3(2, 2, 1))
+	var m_sand := MaterialLibrary.get_material("salt_a", Color(0.82, 0.74, 0.56), Vector3(3, 3, 1))
+	var m_sand_wet := MaterialLibrary.get_material("coral_a", Color(0.70, 0.62, 0.46), Vector3(3, 3, 1))
+	var m_grass := MaterialLibrary.get_material("fabric_a", Color(0.30, 0.44, 0.22), Vector3(3, 3, 1))
+	var m_wall := MaterialLibrary.get_material("limestone_a", Color(0.88, 0.83, 0.72), Vector3(2, 2, 1))
+	var m_roof := MaterialLibrary.get_material("wood_sea_c", Color(0.64, 0.30, 0.21), Vector3(2, 2, 1))
 	var m_lantern := MeshKit.emissive_material(Color(1.0, 0.82, 0.42), 1.8)
 	var t := session.turnaround
 	var land := WorldLayout.HARBOR_LAND_CENTER
@@ -165,9 +170,9 @@ func _build_route() -> void:
 	_lantern_light.omni_range = 40.0
 	_lantern_light.shadow_enabled = false
 	add_child(_lantern_light)
-	var m_rock := MeshKit.material(Color(0.42, 0.40, 0.37), 0.98)
-	var m_rock_dark := MeshKit.material(Color(0.30, 0.29, 0.28), 0.98)
-	var m_snow := MeshKit.material(Color(0.92, 0.94, 0.96), 0.85)
+	var m_rock := MaterialLibrary.get_material("limestone_c", Color(0.42, 0.40, 0.37), Vector3(2, 2, 1))
+	var m_rock_dark := MaterialLibrary.get_material("limestone_b", Color(0.30, 0.29, 0.28), Vector3(2, 2, 1))
+	var m_snow := MaterialLibrary.get_material("salt_a", Color(0.92, 0.94, 0.96), Vector3(2, 2, 1))
 	for m in WorldLayout.mountain_list(t):
 		var mp: Vector2 = m["pos"]
 		var mr: float = float(m["radius"])

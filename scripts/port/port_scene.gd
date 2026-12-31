@@ -3,6 +3,7 @@ extends Node3D
 ## همه چیز با مش‌های ساده پروسیجرال ساخته می‌شود.
 
 const SHIP_SCENE := preload("res://scenes/ships/Ship.tscn")
+const MaterialLibrary = preload("res://scripts/graphics/material_library.gd")
 
 var _time := 0.0
 var _camera: Camera3D = null
@@ -72,14 +73,14 @@ func _build_water() -> void:
 
 
 func _build_harbor() -> void:
-	var m_sand := MeshKit.pbr_material("res://assets/textures/pbr/stone_diff.jpg", "res://assets/textures/pbr/stone_nor.jpg", "res://assets/textures/pbr/stone_rough.jpg", "", "res://assets/textures/pbr/stone_ao.jpg", Color(0.80, 0.72, 0.55), 1.0, 0.0, Vector3(4, 4, 1))
-	var m_wood := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.50, 0.36, 0.22), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_wood_dark := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.36, 0.25, 0.15), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_wall := MeshKit.pbr_material("res://assets/textures/pbr/stone_diff.jpg", "res://assets/textures/pbr/stone_nor.jpg", "res://assets/textures/pbr/stone_rough.jpg", "", "res://assets/textures/pbr/stone_ao.jpg", Color(0.90, 0.85, 0.74), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_wall2 := MeshKit.pbr_material("res://assets/textures/pbr/stone_diff.jpg", "res://assets/textures/pbr/stone_nor.jpg", "res://assets/textures/pbr/stone_rough.jpg", "", "res://assets/textures/pbr/stone_ao.jpg", Color(0.82, 0.70, 0.52), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_roof := MeshKit.material(Color(0.66, 0.32, 0.22), 0.90)
-	var m_roof2 := MeshKit.material(Color(0.35, 0.45, 0.52), 0.90)
-	var m_stone := MeshKit.pbr_material("res://assets/textures/pbr/stone_diff.jpg", "res://assets/textures/pbr/stone_nor.jpg", "res://assets/textures/pbr/stone_rough.jpg", "", "res://assets/textures/pbr/stone_ao.jpg", Color(0.72, 0.70, 0.64), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_sand := MaterialLibrary.get_material("salt_a", Color(0.80, 0.72, 0.55), Vector3(4, 4, 1))
+	var m_wood := MaterialLibrary.get_material("wood_sea_a", Color(0.50, 0.36, 0.22), Vector3(2, 2, 1))
+	var m_wood_dark := MaterialLibrary.get_material("wood_sea_b", Color(0.36, 0.25, 0.15), Vector3(2, 2, 1))
+	var m_wall := MaterialLibrary.get_material("limestone_a", Color(0.90, 0.85, 0.74), Vector3(2, 2, 1))
+	var m_wall2 := MaterialLibrary.get_material("limestone_b", Color(0.82, 0.70, 0.52), Vector3(2, 2, 1))
+	var m_roof := MaterialLibrary.get_material("wood_sea_c", Color(0.66, 0.32, 0.22), Vector3(2, 2, 1))
+	var m_roof2 := MaterialLibrary.get_material("wood_sea_c", Color(0.35, 0.45, 0.52), Vector3(2, 2, 1))
+	var m_stone := MaterialLibrary.get_material("coral_a", Color(0.72, 0.70, 0.64), Vector3(2, 2, 1))
 
 	# خشکی و ساحل
 	MeshKit.box(self, Vector3(340.0, 3.0, 120.0), Vector3(0.0, 0.6, 88.0), m_sand)

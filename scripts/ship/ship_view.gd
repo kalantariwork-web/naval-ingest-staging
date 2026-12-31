@@ -1,4 +1,5 @@
 extends "res://scripts/ship/ship_view_base.gd"
+const MaterialLibrary = preload("res://scripts/graphics/material_library.gd")
 ## مدل‌های سه‌بعدی کشتی‌های بازیکن (بخار/بالستیک/منجنیق/راکتی/دژکوب و تجاری) و به‌روزرسانی نمایش.
 ## مرحلهٔ ۱ ناوگان: هر رده از مدل موجود با ابعاد متناسب دادهٔ FleetConfig استفاده می‌کند.
 
@@ -61,15 +62,15 @@ func _build() -> void:
 	var deck_col: Color = sim.colors.get("deck", Color(0.65, 0.50, 0.32))
 	var sail_col: Color = sim.colors.get("sail", Color(0.92, 0.87, 0.72))
 	# مرحلهٔ ۳: متریال‌های PBR با تکسچرهای Poly Haven (CC0)، 1K.
-	var m_hull := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", hull_col, 1.0, 0.0, Vector3(2, 2, 1))
-	var m_hull_dark := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", hull_col.darkened(0.40), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_deck := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", deck_col, 1.0, 0.0, Vector3(2, 2, 1))
-	var m_deck_dark := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", deck_col.darkened(0.28), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_mast := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.42, 0.30, 0.18), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_sail := MeshKit.pbr_material("res://assets/textures/pbr/fabric_diff.jpg", "res://assets/textures/pbr/fabric_nor.jpg", "res://assets/textures/pbr/fabric_rough.jpg", "", "res://assets/textures/pbr/fabric_ao.jpg", sail_col, 1.0, 0.0, Vector3(3, 3, 1))
-	var m_metal := MeshKit.pbr_material("res://assets/textures/pbr/metal_diff.jpg", "res://assets/textures/pbr/metal_nor.jpg", "res://assets/textures/pbr/metal_rough.jpg", "res://assets/textures/pbr/metal_metal.jpg", "res://assets/textures/pbr/metal_ao.jpg", Color(0.75, 0.75, 0.78), 1.0, 1.0, Vector3(2, 2, 1))
-	var m_gold := MeshKit.pbr_material("res://assets/textures/pbr/metal_diff.jpg", "res://assets/textures/pbr/metal_nor.jpg", "res://assets/textures/pbr/metal_rough.jpg", "res://assets/textures/pbr/metal_metal.jpg", "res://assets/textures/pbr/metal_ao.jpg", Color(0.85, 0.68, 0.28), 0.7, 1.0, Vector3(2, 2, 1))
-	var m_rope := MeshKit.pbr_material("res://assets/textures/pbr/fabric_diff.jpg", "res://assets/textures/pbr/fabric_nor.jpg", "res://assets/textures/pbr/fabric_rough.jpg", "", "res://assets/textures/pbr/fabric_ao.jpg", Color(0.22, 0.18, 0.12), 1.0, 0.0, Vector3(4, 4, 1))
+	var m_hull := MaterialLibrary.get_material("wood_sea_a", hull_col, Vector3(2, 2, 1))
+	var m_hull_dark := MaterialLibrary.get_material("wood_sea_b", hull_col.darkened(0.40), Vector3(2, 2, 1))
+	var m_deck := MaterialLibrary.get_material("wood_sea_a", deck_col, Vector3(2, 2, 1))
+	var m_deck_dark := MaterialLibrary.get_material("wood_sea_b", deck_col.darkened(0.28), Vector3(2, 2, 1))
+	var m_mast := MaterialLibrary.get_material("wood_sea_c", Color(0.42, 0.30, 0.18), Vector3(2, 2, 1))
+	var m_sail := MaterialLibrary.get_material("fabric_a", sail_col, Vector3(3, 3, 1))
+	var m_metal := MaterialLibrary.get_material("metal_rust", Color(0.75, 0.75, 0.78), Vector3(2, 2, 1))
+	var m_gold := MaterialLibrary.get_material("metal_rust", Color(0.85, 0.68, 0.28), Vector3(2, 2, 1))
+	var m_rope := MaterialLibrary.get_material("rope_a", Color(0.22, 0.18, 0.12), Vector3(4, 4, 1))
 	var m_lantern := MeshKit.emissive_material(Color(1.0, 0.82, 0.42), 1.8)
 	_flag = null
 	# مرحلهٔ ۱: مدل جدید ساخته نشده؛ هر رده از مدل موجود با ابعاد متناسب خودش استفاده می‌کند.
@@ -174,8 +175,8 @@ func _build_merchant(m_hull: Material, m_dark: Material, m_deck: Material, m_dec
 	MeshKit.box(_body, Vector3(len * 0.18, 0.85, wd * 0.94), Vector3(-len * 0.33, _deck_y + 0.42, 0.0), m_deck)
 	MeshKit.box(_body, Vector3(len * 0.19, 0.08, wd * 0.98), Vector3(-len * 0.33, _deck_y + 0.88, 0.0), m_deck_d)
 	# بار روی عرشه: جعبه‌های چوبی و بشکه‌ها
-	var m_crate := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.58, 0.44, 0.26), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_barrel := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.46, 0.32, 0.18), 1.0, 0.0, Vector3(2, 2, 1))
+	var m_crate := MaterialLibrary.get_material("wood_sea_a", Color(0.58, 0.44, 0.26), Vector3(2, 2, 1))
+	var m_barrel := MaterialLibrary.get_material("wood_sea_b", Color(0.46, 0.32, 0.18), Vector3(2, 2, 1))
 	for i in 4:
 		var cx := -len * 0.20 + float(i) * len * 0.12
 		var s := 0.95 + 0.25 * float(i % 2)
@@ -553,10 +554,10 @@ func _add_weapon_visuals(m_metal: Material, m_dark: Material, m_gold: Material, 
 	var w := sim.width
 	var wd := w * 0.70
 	var cls := sim.ship_class
-	var m_wood := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.52, 0.36, 0.22), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_wood_dark := MeshKit.pbr_material("res://assets/textures/pbr/wood_diff.jpg", "res://assets/textures/pbr/wood_nor.jpg", "res://assets/textures/pbr/wood_rough.jpg", "", "res://assets/textures/pbr/wood_ao.jpg", Color(0.34, 0.24, 0.14), 1.0, 0.0, Vector3(2, 2, 1))
-	var m_iron := MeshKit.pbr_material("res://assets/textures/pbr/metal_diff.jpg", "res://assets/textures/pbr/metal_nor.jpg", "res://assets/textures/pbr/metal_rough.jpg", "res://assets/textures/pbr/metal_metal.jpg", "res://assets/textures/pbr/metal_ao.jpg", Color(0.55, 0.55, 0.58), 1.0, 1.0, Vector3(2, 2, 1))
-	var m_brass := MeshKit.pbr_material("res://assets/textures/pbr/metal_diff.jpg", "res://assets/textures/pbr/metal_nor.jpg", "res://assets/textures/pbr/metal_rough.jpg", "res://assets/textures/pbr/metal_metal.jpg", "res://assets/textures/pbr/metal_ao.jpg", Color(0.78, 0.62, 0.28), 0.6, 1.0, Vector3(2, 2, 1))
+	var m_wood := MaterialLibrary.get_material("wood_sea_a", Color(0.52, 0.36, 0.22), Vector3(2, 2, 1))
+	var m_wood_dark := MaterialLibrary.get_material("wood_sea_b", Color(0.34, 0.24, 0.14), Vector3(2, 2, 1))
+	var m_iron := MaterialLibrary.get_material("metal_rust", Color(0.55, 0.55, 0.58), Vector3(2, 2, 1))
+	var m_brass := MaterialLibrary.get_material("metal_rust", Color(0.78, 0.62, 0.28), Vector3(2, 2, 1))
 	var root := Node3D.new()
 	root.name = "WeaponSystem"
 	_body.add_child(root)

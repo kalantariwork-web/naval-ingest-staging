@@ -41,6 +41,7 @@ func detect_hardware() -> Dictionary:
 		mem_mb = maxf(mem_mb, float(OS.get_static_memory_usage()) / (1024.0 * 1024.0))
 	var hw := {"gpu_name": gpu, "cpu_cores": cores, "memory_mb": mem_mb, "renderer": "compatibility"}
 	cap_level = detect_cap(hw)
+	print("HARDWARE DETECTED: gpu=%s cores=%d memory_mb=%.0f cap_level=%d" % [gpu, cores, mem_mb, cap_level])
 	return hw
 
 func detect_cap(hw: Dictionary) -> int:
@@ -72,6 +73,7 @@ func _is_mid_high_gpu(gpu: String) -> bool:
 func choose_initial_quality() -> void:
 	current_level = clampi(cap_level, 0, 4)
 	var cfg_level := int(load_setting_int("level", current_level))
+	print("GRAPHICS SELECTED: level=%d (%s) mode=%s" % [current_level, current_level_name(), mode])
 	current_level = clampi(min(cfg_level, cap_level), 0, 4)
 	mode = str(load_setting_str("mode", "auto"))
 	fps_cap = int(load_setting_int("fps_cap", int(AUTO["default_target_fps"])))

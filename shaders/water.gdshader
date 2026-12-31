@@ -15,6 +15,7 @@ uniform float wave_scale = 0.085;
 uniform float wave_speed = 1.0;
 uniform float foam_amount = 0.25;
 uniform float water_alpha = 1.0;
+uniform float glint_intensity = 1.0;
 
 varying vec3 v_world;
 varying float crest;
@@ -95,6 +96,6 @@ void fragment() {
 	vec3 H = normalize(V + normalize(sun_dir));
 	float ndh = max(dot(wn, H), 0.0);
 	float glint = pow(ndh, 220.0) * 1.6 + pow(ndh, 28.0) * 0.22;
-	EMISSION = vec3(1.0, 0.95, 0.82) * glint * (0.55 + 0.45 * (1.0 - near_mix));
+	EMISSION = vec3(1.0, 0.95, 0.82) * glint * glint_intensity * (0.55 + 0.45 * (1.0 - near_mix));
 	ALPHA = water_alpha;
 }

@@ -23,6 +23,9 @@ var _cam_mouse_button := 0
 var _last_touch_msec := -100000
 var _time := 0.0
 var _clouds: Array = []
+var _lightning_timer := 0.0
+var _lightning_flash := 0.0
+var _wake_timer := 0.0
 var _balloon_visuals: Array = []
 func setup(p_session: VoyageSession) -> void:
 	session = p_session
@@ -42,10 +45,11 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_curve = 0.14
-	sm.ground_curve = 0.08
-	sm.sun_angle_max = 24.0
-	sm.sun_curve = 0.12
+	sm.sky_curve = 0.16
+	sm.ground_curve = 0.06
+	sm.sun_angle_max = 28.0
+	sm.sun_curve = 0.10
+	sm.use_debanding = true
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -105,6 +109,14 @@ func _build_route() -> void:
 	MeshKit.cylinder(self, 2.0, 2.4, 3.0, Vector3(-58.0, 24.0, -18.0), m_roof, Vector3.ZERO, 10)
 	MeshKit.sphere(self, 1.3, Vector3(-58.0, 25.7, -18.0), m_lantern, -1.0, 8)
 	MeshKit.cylinder(self, 0.0, 2.1, 2.4, Vector3(-58.0, 27.9, -18.0), m_roof, Vector3.ZERO, 10)
+	var _lantern_light := OmniLight3D.new()
+	_lantern_light.name = "LanternLight"
+	_lantern_light.position = Vector3(-58.0, 26.0, -18.0)
+	_lantern_light.light_color = Color(1.0, 0.82, 0.42)
+	_lantern_light.light_energy = 2.5
+	_lantern_light.omni_range = 40.0
+	_lantern_light.shadow_enabled = false
+	add_child(_lantern_light)
 	var m_rock := MeshKit.material(Color(0.42, 0.40, 0.37), 0.98)
 	var m_rock_dark := MeshKit.material(Color(0.30, 0.29, 0.28), 0.98)
 	var m_snow := MeshKit.material(Color(0.92, 0.94, 0.96), 0.85)
@@ -144,27 +156,39 @@ func _build_clouds() -> void:
 	var mesh := SphereMesh.new()
 	mesh.radius = 1.0
 	mesh.height = 0.8
-	mesh.radial_segments = 10
-	mesh.rings = 4
+	mesh.radial_segments = 8
+	mesh.rings = 3
 	var clusters := [
 		Vector3(-380.0, 150.0, -620.0), Vector3(420.0, 165.0, -540.0), Vector3(-620.0, 140.0, 180.0),
 		Vector3(680.0, 158.0, 260.0), Vector3(-120.0, 175.0, 760.0), Vector3(340.0, 150.0, 880.0),
+		Vector3(-720.0, 130.0, -300.0), Vector3(560.0, 170.0, -120.0),
 	]
-	for c in clusters:
+	var qscale := QualitySettings.new().cloud_count_scale()
+	var count := int(clusters.size() * qscale)
+	count = clampi(count, 3, clusters.size())
+	for ci in range(count):
+		var c: Vector3 = clusters[ci]
 		var node := Node3D.new()
 		node.name = "Cloud"
 		add_child(node)
 		node.position = c
-		var s := 34.0
-		for i in 4:
+		var s := 30.0 + 8.0 * float(ci % 3)
+		var puff_count := 4 + (ci % 3)
+		for i in puff_count:
 			var puff := MeshInstance3D.new()
 			puff.mesh = mesh
 			puff.material_override = mat
 			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			puff.position = Vector3((i - 1.5) * s * 0.9, sin(float(i) * 1.8) * 5.0, float(i % 2) * s * 0.4)
-			puff.scale = Vector3(s * (1.0 + 0.2 * float(i % 2)), s * 0.42, s * 0.8)
+			var px := (float(i) - float(puff_count - 1) * 0.5) * s * 0.85
+			var pz := sin(float(i) * 2.1) * s * 0.5
+			var py := sin(float(i) * 1.8) * 6.0
+			puff.position = Vector3(px, py, pz)
+			var sx := s * (0.9 + 0.25 * float(i % 2))
+			var sy := s * (0.35 + 0.15 * float(i % 3))
+			var sz := s * (0.7 + 0.2 * float((i + 1) % 2))
+			puff.scale = Vector3(sx, sy, sz)
 			node.add_child(puff)
-		_clouds.append({"node": node, "speed": 1.2 + 0.4 * float(_clouds.size() % 3)})
+		_clouds.append({"node": node, "speed": 1.0 + 0.3 * float(ci % 4)})
 func _build_ships() -> void:
 	_player_view = SHIP_SCENE.instantiate()
 	add_child(_player_view)
@@ -272,11 +296,11 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 	_current_weather = key
 	var env := _env.environment
 	var sm := env.sky.sky_material as ProceduralSkyMaterial
-	var top := Color(0.16, 0.42, 0.76)
-	var horizon := Color(0.76, 0.85, 0.92)
-	var ground := Color(0.10, 0.24, 0.32)
-	var sun_energy := 1.20
-	var sun_color := Color(1.0, 0.94, 0.82)
+	var top := Color(0.18, 0.46, 0.80)
+	var horizon := Color(0.78, 0.86, 0.93)
+	var ground := Color(0.08, 0.22, 0.30)
+	var sun_energy := 1.25
+	var sun_color := Color(1.0, 0.92, 0.78)
 	var fog_density := 0.0004
 	var fog_color := Color(0.72, 0.82, 0.90)
 	var ambient := 0.95
@@ -298,13 +322,13 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 			fog_color = Color(0.76, 0.79, 0.80)
 			ambient = 0.82
 		"storm":
-			top = Color(0.10, 0.13, 0.17)
-			horizon = Color(0.26, 0.30, 0.34)
-			sun_energy = 0.40
-			sun_color = Color(0.75, 0.80, 0.88)
-			fog_density = 0.0030
-			fog_color = Color(0.26, 0.30, 0.34)
-			ambient = 0.62
+			top = Color(0.06, 0.08, 0.12)
+			horizon = Color(0.20, 0.24, 0.30)
+			sun_energy = 0.30
+			sun_color = Color(0.70, 0.78, 0.90)
+			fog_density = 0.0040
+			fog_color = Color(0.22, 0.26, 0.30)
+			ambient = 0.55
 	sm.sky_top_color = top
 	sm.sky_horizon_color = horizon
 	sm.ground_horizon_color = horizon
@@ -323,9 +347,25 @@ func _process(delta: float) -> void:
 	if not session.finished:
 		session.update(delta)
 	_apply_weather_visuals(session.weather.weather_key)
+	# رعدوبرق در طوفان
+	if _current_weather == "storm":
+		_lightning_timer -= delta
+		if _lightning_timer <= 0.0:
+			_lightning_timer = _fx_rng.randf_range(4.0, 9.0)
+			_lightning_flash = 1.0
+			if _sun != null:
+				_sun.light_energy = 2.5
+				_sun.light_color = Color(0.85, 0.90, 1.0)
+	if _lightning_flash > 0.0:
+		_lightning_flash = maxf(0.0, _lightning_flash - delta * 4.0)
+		if _lightning_flash <= 0.0 and _sun != null:
+			# بازگشت به مقدار طوفان
+			_sun.light_energy = 0.40
+			_sun.light_color = Color(0.75, 0.80, 0.88)
 	_update_projectiles(delta)
 	_update_effects(delta)
 	_update_clouds(delta)
+	_update_wake(delta)
 	_update_camera(delta, false)
 	_update_boarding(delta)
 	_update_balloons(delta)
@@ -335,6 +375,40 @@ func _update_clouds(delta: float) -> void:
 		node.position.x += float(c["speed"]) * delta
 		if node.position.x > 900.0:
 			node.position.x = -900.0
+
+func _update_wake(delta: float) -> void:
+	if session == null or session.player == null or not session.player.alive:
+		return
+	if _fx_root == null:
+		return
+	_wake_timer -= delta
+	if _wake_timer > 0.0:
+		return
+	var sim: ShipSim = session.player
+	var speed := sim.speed_kn
+	if speed < 4.0:
+		return
+	_wake_timer = 0.35
+	var fwd := Vector3(cos(sim.heading), 0.0, sin(sim.heading))
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	var pos := Vector3(sim.pos.x, 0.05, sim.pos.y) - fwd * (sim.length * 0.5 + 2.0)
+	var mesh := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.0
+	cyl.bottom_radius = 1.0
+	cyl.height = 0.08
+	cyl.radial_segments = 12
+	cyl.rings = 1
+	mesh.mesh = cyl
+	var mat := MeshKit.material(Color(0.9, 0.95, 1.0, 0.5), 1.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material_override = mat
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.position = pos
+	mesh.scale = Vector3(1.5, 1.0, 1.5)
+	_fx_root.add_child(mesh)
+	_effects.append({"node": mesh, "vel": Vector3.ZERO, "life": 2.2, "max_life": 2.2, "size": 1.5, "grow": 3.0, "gravity": 0.0, "kind": "ring"})
 func _update_boarding(delta: float) -> void:
 	if not _boarding_active:
 		return
@@ -713,6 +787,19 @@ func _spawn_balloon_explosion(pos: Vector3) -> void:
 	node.material_override = mat
 	node.position = pos
 	add_child(node)
+	# نور انفجار
+	var boom_light := OmniLight3D.new()
+	boom_light.position = pos + Vector3(0.0, 3.0, 0.0)
+	boom_light.light_color = Color(1.0, 0.6, 0.2)
+	boom_light.light_energy = 4.0
+	boom_light.omni_range = 60.0
+	boom_light.shadow_enabled = false
+	add_child(boom_light)
+	var lt := get_tree().create_timer(1.2)
+	lt.timeout.connect(func():
+		if is_instance_valid(boom_light):
+			boom_light.queue_free()
+	)
 	# موج آب ساده
 	var ripple := MeshInstance3D.new()
 	var rcyl := CylinderMesh.new()

@@ -212,6 +212,7 @@ func apply_water(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("foam_amount", cur_foam * float(cfg.get("water_foam_scale", 1.0)))
 	# بازتاب فرنل: در سطوح پایین کمی کمتر
 	mat.set_shader_parameter("water_alpha", 1.0)
+	mat.set_shader_parameter("glint_intensity", float(cfg.get("reflection_strength", 0.8)))
 
 
 func effect_scale() -> float:

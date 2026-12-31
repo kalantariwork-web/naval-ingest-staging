@@ -17,6 +17,8 @@ var _in_port := true
 var _pending_report: Dictionary = {}
 var _autosave_timer := 0.0
 var _debug_overlay = null
+var _system_paused := false
+var _quit_dialog: Control = null
 
 
 func _ready() -> void:
@@ -41,6 +43,10 @@ func _notification(what: int) -> void:
 			if not _in_port and _world != null and ("session" in _world) and _world.session != null:
 				state.voyage = _world.session.to_dict()
 			SaveManager.save_state(state)
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		_pause_for_background()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_resume_from_background()
 
 
 func _clear_stage() -> void:
@@ -86,6 +92,100 @@ func _process(delta: float) -> void:
 		_autosave_timer = 0.0
 		state.voyage = _world.session.to_dict()
 		SaveManager.autosave(state)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_BACK or event.keycode == KEY_ESCAPE or event.is_action("ui_cancel"):
+			handle_back_button()
+			get_viewport().set_input_as_handled()
+
+func handle_back_button() -> void:
+	android_back()
+
+func android_back() -> void:
+	if _ui != null and _ui.has_method("close_top_panel") and _ui.close_top_panel():
+		return
+	if _quit_dialog != null:
+		_quit_dialog.queue_free()
+		_quit_dialog = null
+		return
+	if _ui != null and _ui.has_method("is_modal_open") and _ui.is_modal_open():
+		if _ui.has_method("_close_modal"):
+			_ui._close_modal()
+		return
+	if not _in_port:
+		if _ui != null and _ui.has_method("_confirm_exit"):
+			_ui._confirm_exit()
+		return
+	_show_quit_confirm()
+
+func on_back_pressed() -> void:
+	android_back()
+
+func _show_quit_confirm() -> void:
+	if _quit_dialog != null:
+		return
+	_quit_dialog = Control.new()
+	_quit_dialog.name = "QuitConfirm"
+	add_child(_quit_dialog)
+	_quit_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_quit_dialog.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_quit_dialog.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(360, 0)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+	var title := Label.new()
+	title.text = "خروج از بازی؟"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	v.add_child(title)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	var yes := Button.new()
+	yes.text = "بله"
+	yes.pressed.connect(func(): get_tree().quit())
+	row.add_child(yes)
+	var no := Button.new()
+	no.text = "خیر"
+	no.pressed.connect(func():
+		if _quit_dialog != null:
+			_quit_dialog.queue_free()
+			_quit_dialog = null
+	)
+	row.add_child(no)
+
+func _pause_for_background() -> void:
+	if _system_paused:
+		return
+	_system_paused = true
+	if state != null:
+		if not _in_port and _world != null and ("session" in _world) and _world.session != null:
+			state.voyage = _world.session.to_dict()
+		SaveManager.save_state(state)
+	if get_tree() != null:
+		get_tree().paused = true
+	_set_audio_paused(true)
+
+func _resume_from_background() -> void:
+	if not _system_paused:
+		return
+	_system_paused = false
+	if get_tree() != null:
+		get_tree().paused = false
+	_set_audio_paused(false)
+
+func _set_audio_paused(paused: bool) -> void:
+	var bus := AudioServer.get_bus_index("Master")
+	if bus >= 0:
+		AudioServer.set_bus_mute(bus, paused)
 
 func _show_port(report: Dictionary) -> void:
 	_clear_stage()

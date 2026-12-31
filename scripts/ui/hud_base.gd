@@ -108,7 +108,10 @@ func _build() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_apply_safe_area()
 	_root.resized.connect(_layout)
+	if get_viewport() != null:
+		get_viewport().size_changed.connect(_apply_safe_area)
 	_gfx_btn = Button.new()
 	_gfx_btn.text = "⚙"
 	_gfx_btn.custom_minimum_size = Vector2(48, 48)
@@ -506,11 +509,53 @@ func _open_graphics_settings() -> void:
 			sea.apply_quality()
 	)
 	add_child(overlay)
+	_overlay = overlay
+	if overlay.has_signal("closed"):
+		overlay.closed.connect(func():
+			if _overlay == overlay:
+				_overlay = null
+		)
 
 func _open_audio_settings() -> void:
 	var overlay = load("res://scripts/ui/audio_settings.gd").new()
 	add_child(overlay)
+	_overlay = overlay
+	if overlay.has_signal("closed"):
+		overlay.closed.connect(func():
+			if _overlay == overlay:
+				_overlay = null
+		)
 
 func _open_settings() -> void:
 	var overlay = load("res://scripts/ui/settings.gd").new()
 	add_child(overlay)
+	_overlay = overlay
+	if overlay.has_signal("closed"):
+		overlay.closed.connect(func():
+			if _overlay == overlay:
+				_overlay = null
+		)
+
+func close_top_panel() -> bool:
+	if _overlay != null:
+		_overlay.queue_free()
+		_overlay = null
+		return true
+	if _modal != null:
+		_close_modal()
+		return true
+	return false
+
+func _apply_safe_area() -> void:
+	if _root == null:
+		return
+	var safe := DisplayServer.get_display_safe_area()
+	var screen := DisplayServer.window_get_size()
+	if screen.x <= 0:
+		screen.x = 1280
+	if screen.y <= 0:
+		screen.y = 720
+	_root.offset_left = max(0, safe.position.x)
+	_root.offset_top = max(0, safe.position.y)
+	_root.offset_right = -max(0, screen.x - safe.end.x)
+	_root.offset_bottom = -max(0, screen.y - safe.end.y)

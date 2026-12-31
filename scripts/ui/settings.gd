@@ -147,6 +147,19 @@ func _build() -> void:
 		changed.emit()
 	)
 	v.add_child(lang)
+	v.add_child(_label("سقف FPS", 15))
+	var fps_row := HBoxContainer.new()
+	v.add_child(fps_row)
+	for cap in [30, 60]:
+		var b := Button.new()
+		b.text = str(cap)
+		b.custom_minimum_size = Vector2(170, 42)
+		b.pressed.connect(func() -> void:
+			_ensure_quality()
+			_quality.set_fps_cap(cap)
+			changed.emit()
+		)
+		fps_row.add_child(b)
 	var close := Button.new()
 	close.text = "بستن"
 	close.custom_minimum_size = Vector2(360, 42)
@@ -211,6 +224,14 @@ func return_to_auto() -> void:
 	_ensure_quality()
 	_quality.set_auto()
 	_save_quality()
+
+func set_fps_cap(value: int) -> void:
+	_ensure_quality()
+	_quality.set_fps_cap(value)
+
+func fps_cap() -> int:
+	_ensure_quality()
+	return _quality.fps_cap
 
 func set_audio_volume(group: String, value: float) -> void:
 	_ensure_audio()

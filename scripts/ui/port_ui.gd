@@ -20,6 +20,7 @@ var _root: Control = null
 var _preview_pivot: Node3D = null
 var _preview_time := 0.0
 var _guide_overlay: Control = null
+var _active_overlay: Control = null
 var _warehouse_row: HBoxContainer = null
 
 
@@ -66,10 +67,7 @@ func _build() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	_apply_safe_margins(margin)
 	_root.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -138,20 +136,41 @@ func _open_graphics_settings() -> void:
 			port_scene.apply_quality()
 	)
 	add_child(overlay)
+	_active_overlay = overlay
+	if overlay.has_signal("closed"):
+		overlay.closed.connect(func():
+			if _active_overlay == overlay:
+				_active_overlay = null
+		)
 
 func _open_audio_settings() -> void:
 	var overlay = load("res://scripts/ui/audio_settings.gd").new()
 	add_child(overlay)
+	_active_overlay = overlay
+	if overlay.has_signal("closed"):
+		overlay.closed.connect(func():
+			if _active_overlay == overlay:
+				_active_overlay = null
+		)
 
 func _open_settings() -> void:
 	var overlay = load("res://scripts/ui/settings.gd").new()
 	add_child(overlay)
+	_active_overlay = overlay
+	if overlay.has_signal("closed"):
+		overlay.closed.connect(func():
+			if _active_overlay == overlay:
+				_active_overlay = null
+		)
 
 func _open_guide() -> void:
 	if _guide_overlay != null:
 		return
+	_active_overlay = null
+
 	_guide_overlay = Control.new()
 	_guide_overlay.name = "GuideOverlay"
+	_active_overlay = _guide_overlay
 	_root.add_child(_guide_overlay)
 	_guide_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
@@ -182,6 +201,7 @@ func _close_guide() -> void:
 	if _guide_overlay != null:
 		_guide_overlay.queue_free()
 		_guide_overlay = null
+		_active_overlay = null
 
 
 func is_guide_open() -> bool:
@@ -706,3 +726,28 @@ func _repair_ship(sid: String) -> void:
 	if SaveManager.save_state(state):
 		_message += " (بازی ذخیره شد)"
 	_build()
+
+func close_top_panel() -> bool:
+	if _guide_overlay != null:
+		_close_guide()
+		return true
+	if _active_overlay != null:
+		_active_overlay.queue_free()
+		_active_overlay = null
+		return true
+	return false
+
+func is_modal_open() -> bool:
+	return _guide_overlay != null or _active_overlay != null
+
+func _apply_safe_margins(margin: MarginContainer) -> void:
+	var safe := DisplayServer.get_display_safe_area()
+	var screen := DisplayServer.window_get_size()
+	if screen.x <= 0:
+		screen.x = 1280
+	if screen.y <= 0:
+		screen.y = 720
+	margin.add_theme_constant_override("margin_left", max(14, safe.position.x))
+	margin.add_theme_constant_override("margin_right", max(14, screen.x - safe.end.x))
+	margin.add_theme_constant_override("margin_top", max(12, safe.position.y))
+	margin.add_theme_constant_override("margin_bottom", max(12, screen.y - safe.end.y))

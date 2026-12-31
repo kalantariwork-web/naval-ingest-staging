@@ -45,6 +45,13 @@ static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strengt
 		out["sail"] = true
 		out["row"] = WindModel.is_weak_wind(wind_strength)
 		return out
+	# ضد گیر افتادن: چند ثانیه دور زدن (در حالت عقب‌نشینی فعال نمی‌شود).
+	if float(sim.get("ai_escape_timer")) > 0.0 and not bool(sim.ai_retreating):
+		out["state"] = STATE_FLANK
+		out["turn"] = float(sim.get("ai_escape_turn"))
+		out["sail"] = true
+		out["row"] = WindModel.is_weak_wind(wind_strength)
+		return out
 	var weapon_range := 120.0
 	if sim.weapons.size() > 0:
 		weapon_range = float(sim.weapons[0]["range"])
@@ -56,6 +63,8 @@ static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strengt
 	# اگر دشمن کشتی بسیار قوی‌تری ببیند، فرار می‌کند و نزدیک نمی‌شود.
 	var _sim_hull := float(sim.comp_max.get("hull", 0.0))
 	var _target_hull := float(target.comp_max.get("hull", 0.0)) if target != null else 0.0
+	# قاعده فرار: فقط کشتی‌های سبک (قایق تندرو و کشتی آتش‌زا) فرار کامل می‌کنند.
+	# بقیه (کماندار، تصرف‌کننده، سنگین، منجنیق، فرمانده) در صورت ضعف، عقب‌نشینی تاکتیکی می‌کنند، نه فرار.
 	if _sim_hull > 0.0 and _target_hull > _sim_hull * 2.0 and etype in ["fast_rowboat", "fire_ship"]:
 		retreating = true
 	# تسلیم در سلامتی بسیار کم (فرمانده تسلیم نمی‌شود).
@@ -72,7 +81,12 @@ static func decide(sim: ShipSim, target: ShipSim, _wind_dir: float, wind_strengt
 		retreating = true
 	out["retreating"] = retreating
 	var desired := 0.0
-	if retreating:
+	# حفظ فاصلهٔ ایمن: دشمن‌های عادی از برخورد با بازیکن دوری کنند.
+	var min_safe := sim.collision_radius() + (target.collision_radius() if target != null else 0.0) + 18.0
+	if dist < min_safe and etype not in ["fire_ship", "boarder_ship"]:
+		desired = atan2(-to_target.y, -to_target.x)
+		out["state"] = STATE_RETREAT
+	elif retreating:
 		# سبک‌ها فرار می‌کنند؛ سنگین‌ها عقب‌نشینی تاکتیکی.
 		if etype in ["fast_rowboat", "fire_ship"]:
 			out["state"] = STATE_ESCAPE

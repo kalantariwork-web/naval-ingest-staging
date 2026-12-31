@@ -9,6 +9,7 @@ var _camera: Camera3D = null
 var _water_mat: ShaderMaterial = null
 var _env: Environment = null
 var _sun: DirectionalLight3D = null
+var _audio = null
 
 
 func _ready() -> void:
@@ -16,6 +17,10 @@ func _ready() -> void:
 	_build_water()
 	_build_harbor()
 	_build_camera()
+	_audio = load("res://scripts/audio/audio_manager.gd").new()
+	add_child(_audio)
+	_audio.start_ambient("clear")
+	_audio.start_music("port")
 
 
 func _process(delta: float) -> void:

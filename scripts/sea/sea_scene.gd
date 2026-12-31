@@ -67,6 +67,10 @@ func setup(p_session: VoyageSession) -> void:
 		session.ram_collision.connect(_on_ram_collision)
 	if session.has_signal("fire_ship_contact"):
 		session.fire_ship_contact.connect(_on_fire_ship_contact)
+	_audio = load("res://scripts/audio/audio_manager.gd").new()
+	add_child(_audio)
+	_audio.start_ambient(session.weather.weather_key)
+	_audio.start_music("battle")
 func _build_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -623,12 +627,15 @@ func start_cinematic_ram(pos = null, attacker = null, defender = null) -> void:
 	trigger_ram_cinematic(pos, attacker, defender)
 
 func _on_ram_collision(info: Dictionary) -> void:
+	if _audio != null:
+		_audio.play_sfx("hit_wood")
 	var pos = info.get("pos", null)
 	trigger_ram_cinematic(pos, info.get("attacker", null), info.get("defender", null))
 
 func _on_fire_ship_contact(info: Dictionary) -> void:
-	# کشتی آتش‌زا با برخورد، آتش را منتقل کرد؛ دوربین اختیاری نزدیک می‌شود.
-	pass
+	if _audio != null:
+		_audio.play_sfx("fire")
+		_audio.play_sfx("explosion")
 func cam_forward_angle() -> float:
 	if session == null:
 		return 0.0

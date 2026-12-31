@@ -111,6 +111,7 @@ func start(p_mission_key: String, p_state: GameState, ship_id: String, seed_valu
 				"fire":
 					player.firefighting_mult *= (1.0 + per * float(level))
 					player.equipment_firefighting_mult *= (1.0 + per * float(level))
+		player.equipment_installed = (eq as Dictionary).duplicate()
 	# وزن آذوقه بارگیری‌شده
 	player.cargo_weight = float(int(supplies_loaded.get("food", 0)) + int(supplies_loaded.get("water", 0))) * 2.0
 	supplies_loaded = {
@@ -411,6 +412,8 @@ func _resolve_ship_collisions() -> void:
 	for t in traders:
 		if t.alive:
 			ships.append(t)
+	# جمع‌آوری جفت‌های برخوردکرده
+	var pairs := []
 	for i in ships.size():
 		for j in range(i + 1, ships.size()):
 			var a: ShipSim = ships[i]
@@ -418,61 +421,80 @@ func _resolve_ship_collisions() -> void:
 			var delta := b.pos - a.pos
 			var d := delta.length()
 			var min_d := a.collision_radius() + b.collision_radius()
+			if d < min_d:
+				pairs.append({"a": a, "b": b, "delta": delta, "d": d, "min_d": min_d})
+	# جداسازی پایدار در چند گام (بدون لرزش)
+	for _pass in 3:
+		for p in pairs:
+			var a: ShipSim = p["a"]
+			var b: ShipSim = p["b"]
+			var delta := b.pos - a.pos
+			var d := delta.length()
+			var min_d := float(p["min_d"])
 			if d >= min_d:
 				continue
 			var n := delta / d if d > 0.001 else Vector2(1.0, 0.0)
-			var push := (min_d - d) * 0.5
+			var overlap := min_d - d
+			var push := overlap * 0.5
 			a.pos -= n * push
 			b.pos += n * push
-			# سرعت نزدیک‌شدن دو کشتی در راستای خط برخورد
-			var va := Vector2(cos(a.heading), sin(a.heading)) * a.speed_kn
-			var vb := Vector2(cos(b.heading), sin(b.heading)) * b.speed_kn
-			var closing := absf((va - vb).dot(n))
-			if closing > ShipSim.COLLISION_MIN_KNOTS:
-				var keep := ShipSim.COLLISION_SPEED_KEEP + 0.35
-				a.speed_kn *= keep
-				b.speed_kn *= keep
-			if closing > ShipSim.COLLISION_MIN_KNOTS and a.collision_cooldown <= 0.0 and b.collision_cooldown <= 0.0:
-				var dmg := clampf(closing * ShipSim.COLLISION_DAMAGE_PER_KNOT, ShipSim.COLLISION_DAMAGE_MIN, ShipSim.COLLISION_DAMAGE_MAX)
-				# دژکوب: نوک کشتی اگر مستقیم از جلو بزند آسیب کامل می‌زند؛ از پهلو یا ناموفق خیلی کمتر.
-				var ram_a := _ram_collision_damage(a, n)
-				var ram_b := _ram_collision_damage(b, -n)
-				var dmg_to_a := maxf(dmg, float(ram_b["damage"]))
-				var dmg_to_b := maxf(dmg, float(ram_a["damage"]))
-				if float(ram_a["damage"]) > 0.0:
-					dmg_to_a = maxf(dmg_to_a, a.ram_self_damage * (1.0 if bool(ram_a["front"]) else 0.5))
-				if float(ram_b["damage"]) > 0.0:
-					dmg_to_b = maxf(dmg_to_b, b.ram_self_damage * (1.0 if bool(ram_b["front"]) else 0.5))
-				var ra := a.apply_damage_to("hull", dmg_to_a)
-				var rb := b.apply_damage_to("hull", dmg_to_b)
-				a.collision_cooldown = ShipSim.COLLISION_COOLDOWN
-				b.collision_cooldown = ShipSim.COLLISION_COOLDOWN
-				collisions_total += 1
-				if float(ram_a["damage"]) > dmg:
-					_add_log("دژکوب «%s» به «%s» کوبید: %d آسیب%s" % [a.name_fa, b.name_fa, int(round(float(ram_a["damage"]))), " (مستقیم از جلو)" if bool(ram_a["front"]) else " (از پهلو)"])
-				elif float(ram_b["damage"]) > dmg:
-					_add_log("دژکوب «%s» به «%s» کوبید: %d آسیب%s" % [b.name_fa, a.name_fa, int(round(float(ram_b["damage"]))), " (مستقیم از جلو)" if bool(ram_b["front"]) else " (از پهلو)"])
-				else:
-					_add_log("برخورد «%s» و «%s»: هر دو %d آسیب به بدنه" % [a.name_fa, b.name_fa, int(round(dmg))])
-				# نمای سینمایی دژکوب
-				if float(ram_a["damage"]) > dmg or float(ram_b["damage"]) > dmg:
-					var rammer := a if float(ram_a["damage"]) >= float(ram_b["damage"]) else b
-					var rammed := b if rammer == a else a
-					ram_collision.emit({"attacker": rammer.id, "defender": rammed.id, "pos": (rammer.pos + rammed.pos) * 0.5})
-				# کشتی آتش‌زا: با برخورد هدف آتش می‌گیرد و کشتی مصرفی نابود می‌شود.
-				for fs in [a, b]:
-					var other := b if fs == a else a
-					if fs.def_key == "fire_ship" and other.alive:
-						other.start_fire(float(GameData.FIRE_SHIP_SPEC.get("burn_duration", 8.0)))
-						fs.alive = false
-						fs.sunk = true
-						fs.speed_kn = 0.0
-						_add_log("کشتی آتش‌زا «%s» به «%s» برخورد کرد و آتش گرفت." % [fs.name_fa, other.name_fa])
-						fire_ship_contact.emit({"fire_ship": fs.id, "target": other.id, "pos": other.pos})
-				if bool(ra["sunk"]):
-					_add_log("«%s» غرق شد!" % a.name_fa)
-				if bool(rb["sunk"]):
-					_add_log("«%s» غرق شد!" % b.name_fa)
+	# ارزیابی آسیب یک‌بار برای هر جفت
+	for p in pairs:
+		var a: ShipSim = p["a"]
+		var b: ShipSim = p["b"]
+		if not a.alive or not b.alive:
+			continue
+		var delta := b.pos - a.pos
+		var d := delta.length()
+		var min_d := float(p["min_d"])
+		if d > min_d + 0.5:
+			continue
+		var n := delta / d if d > 0.001 else Vector2(1.0, 0.0)
+		var va := Vector2(cos(a.heading), sin(a.heading)) * a.speed_kn
+		var vb := Vector2(cos(b.heading), sin(b.heading)) * b.speed_kn
+		var closing := absf((va - vb).dot(n))
+		if closing > ShipSim.COLLISION_MIN_KNOTS:
+			var keep := ShipSim.COLLISION_SPEED_KEEP + 0.35
+			a.speed_kn *= keep
+			b.speed_kn *= keep
+		if closing > ShipSim.COLLISION_MIN_KNOTS and a.collision_cooldown <= 0.0 and b.collision_cooldown <= 0.0:
+			var dmg := clampf(closing * ShipSim.COLLISION_DAMAGE_PER_KNOT, ShipSim.COLLISION_DAMAGE_MIN, ShipSim.COLLISION_DAMAGE_MAX)
+			var ram_a := _ram_collision_damage(a, n)
+			var ram_b := _ram_collision_damage(b, -n)
+			var dmg_to_a := maxf(dmg, float(ram_b["damage"]))
+			var dmg_to_b := maxf(dmg, float(ram_a["damage"]))
+			if float(ram_a["damage"]) > 0.0:
+				dmg_to_a = maxf(dmg_to_a, a.ram_self_damage * (1.0 if bool(ram_a["front"]) else 0.5))
+			if float(ram_b["damage"]) > 0.0:
+				dmg_to_b = maxf(dmg_to_b, b.ram_self_damage * (1.0 if bool(ram_b["front"]) else 0.5))
+			var ra := a.apply_damage_to("hull", dmg_to_a)
+			var rb := b.apply_damage_to("hull", dmg_to_b)
+			a.collision_cooldown = ShipSim.COLLISION_COOLDOWN
+			b.collision_cooldown = ShipSim.COLLISION_COOLDOWN
+			collisions_total += 1
+			if float(ram_a["damage"]) > dmg:
+				_add_log("دژکوب «%s» به «%s» کوبید: %d آسیب%s" % [a.name_fa, b.name_fa, int(round(float(ram_a["damage"]))), " (مستقیم از جلو)" if bool(ram_a["front"]) else " (از پهلو)"])
+			elif float(ram_b["damage"]) > dmg:
+				_add_log("دژکوب «%s» به «%s» کوبید: %d آسیب%s" % [b.name_fa, a.name_fa, int(round(float(ram_b["damage"]))), " (مستقیم از جلو)" if bool(ram_b["front"]) else " (از پهلو)"])
+			else:
+				_add_log("برخورد «%s» و «%s»: هر دو %d آسیب به بدنه" % [a.name_fa, b.name_fa, int(round(dmg))])
+			if float(ram_a["damage"]) > dmg or float(ram_b["damage"]) > dmg:
+				var rammer := a if float(ram_a["damage"]) >= float(ram_b["damage"]) else b
+				var rammed := b if rammer == a else a
+				ram_collision.emit({"attacker": rammer.id, "defender": rammed.id, "pos": (rammer.pos + rammed.pos) * 0.5})
+			for fs in [a, b]:
+				var other := b if fs == a else a
+				if fs.def_key == "fire_ship" and other.alive:
+					other.start_fire(float(GameData.FIRE_SHIP_SPEC.get("burn_duration", 8.0)))
+					fs.alive = false
+					fs.sunk = true
+					fs.speed_kn = 0.0
+					_add_log("کشتی آتش‌زا «%s» به «%s» برخورد کرد و آتش گرفت." % [fs.name_fa, other.name_fa])
+					fire_ship_contact.emit({"fire_ship": fs.id, "target": other.id, "pos": other.pos})
+			if bool(ra["sunk"]):
+				_add_log("«%s» غرق شد!" % a.name_fa)
+			if bool(rb["sunk"]):
+				_add_log("«%s» غرق شد!" % b.name_fa)
 
 
 ## آسیب دژکوب هنگام برخورد: اگر کشتی دژکوب باشد و هدف در زاویهٔ جلوی نوک باشد آسیب کامل،
@@ -772,6 +794,20 @@ func update(dt_real: float) -> void:
 			if not e.alive:
 				continue
 			e.retreat_cooldown = maxf(0.0, e.retreat_cooldown - dt_real)
+			# ضد گیر افتادن: اگر جابه‌جایی کم بود، چند ثانیه دور بزن.
+			if e.ai_last_pos == Vector2.ZERO:
+				e.ai_last_pos = e.pos
+			var moved := e.pos.distance_to(e.ai_last_pos)
+			if not e.ai_retreating and moved < 0.6:
+				e.ai_stuck_timer += dt_real
+			else:
+				e.ai_stuck_timer = 0.0
+			e.ai_last_pos = e.pos
+			if e.ai_stuck_timer > 1.5 and e.ai_escape_timer <= 0.0:
+				e.ai_escape_timer = 2.5
+				e.ai_escape_turn = 1.0 if (int(e.id.hash()) % 2 == 0) else -1.0
+				e.ai_stuck_timer = 0.0
+			e.ai_escape_timer = maxf(0.0, e.ai_escape_timer - dt_real)
 			var was_retreat := e.ai_state in ["retreat", "escape"]
 			# هدف دشمن کشتی بازیکن است؛ بدون این خط دشمن هیچ‌وقت شلیک نمی‌کرد.
 			e.target = player if player.alive else null

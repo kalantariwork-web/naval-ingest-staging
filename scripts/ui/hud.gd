@@ -297,7 +297,8 @@ func _on_board_pressed() -> void:
 		session.log_lines.append("کشتی تصرف شد و به ناوگان اضافه شد.")
 	else:
 		session.log_lines.append("مدافع پیروز شد؛ مهاجم عقب نشست.")
-	if sea != null and sea.has_method("start_boarding_visual"):
+	var has_grapple := int(session.player.equipment_installed.get("grapple_hooks", 0)) > 0
+	if has_grapple and sea != null and sea.has_method("start_boarding_visual"):
 		sea.start_boarding_visual(sim, t, bool(res2.get("captured", false)))
 
 

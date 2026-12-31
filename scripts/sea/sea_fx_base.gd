@@ -11,6 +11,7 @@ var session: VoyageSession = null
 var _player_view = null
 var _enemy_views: Array = []
 var _ship_views: Array = []
+var _audio = null
 var _shake := 0.0
 var _fx_root: Node3D = null
 var _proj_root: Node3D = null
@@ -93,6 +94,10 @@ func _on_shot_fired(info: Dictionary) -> void:
 		to = Vector3(to2.x + cos(ang) * off, 0.15, to2.y + sin(ang) * off)
 	var weapon_key := str(info.get("weapon_key", "bow"))
 	var is_player := bool(info.get("is_player", true))
+	if _audio != null:
+		_audio.play_sfx("cannon" if weapon_key in ["cannon", "catapult", "boulder", "heavy_harpoon"] else "shoot")
+		if hit:
+			_audio.play_sfx("hit_wood")
 	var node := _make_projectile_node(weapon_key, is_player, float(info.get("damage", 0.0)))
 	_proj_root.add_child(node)
 	node.position = from

@@ -196,9 +196,13 @@ var fire_stage_name: String:
 var enemy_accuracy := 0.0
 var ai_state := "idle"
 var ai_retreating := false
+var retreat_elapsed := 0.0
+var ai_stuck_timer := 0.0
+var ai_escape_timer := 0.0
+var ai_escape_turn := 0.0
+var ai_last_pos := Vector2.ZERO
 var last_damage_taken := 0.0
 var collision_cooldown := 0.0
-var retreat_elapsed := 0.0
 var retreat_cooldown := 0.0
 # پارامترهای نمایشی (بدنه سه‌بعدی)
 var length := 16.0

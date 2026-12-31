@@ -30,6 +30,15 @@ window/handheld/orientation=4
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=true
 anti_aliasing/quality/msaa_3d=0
 environment/defaults/default_clear_color=Color(0.05, 0.09, 0.13, 1)
 
+
+[importer_defaults]
+
+texture={
+"compress/mode": 2,
+"mipmaps/generate": true,
+"compress/normal_map": 1
+}

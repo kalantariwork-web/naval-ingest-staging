@@ -97,7 +97,45 @@ func _make_hull(len: float, w: float, hull_h: float, m_hull: Material, m_hull_da
 		var pz := -wd * 0.34 + float(i) * wd * 0.226
 		MeshKit.box(body, Vector3(len * 0.74, 0.015, 0.05), Vector3(0.0, deck_y + 0.045, pz), m_deck_dark)
 	_deck_y = deck_y + 0.05
+	_add_hull_details(body, len, w, hull_h, m_hull_dark, deck_y)
 	return body
+
+func _add_hull_details(body: Node3D, len: float, w: float, hull_h: float, m_dark: Material, deck_y: float) -> void:
+	var wd := w * 0.70
+	# نوارهای فلزی دور بدنه
+	for y in [-hull_h * 0.15, 0.0, hull_h * 0.25]:
+		MeshKit.box(body, Vector3(len * 0.76, 0.05, wd * 1.01), Vector3(0.0, y, 0.0), m_dark)
+	# میخ‌ها/پرچ‌ها روی نوارها
+	var rivet_mesh := SphereMesh.new()
+	rivet_mesh.radius = 0.035
+	rivet_mesh.height = 0.07
+	rivet_mesh.radial_segments = 6
+	rivet_mesh.rings = 2
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = rivet_mesh
+	var count := 18
+	mm.instance_count = count
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = m_dark
+	body.add_child(mmi)
+	for i in count:
+		var x := -len * 0.34 + float(i) * (len * 0.68 / float(count - 1))
+		var y := -hull_h * 0.15
+		var z := wd * 0.5 + 0.02
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(x, y, z)))
+	# سوراخ‌های توپ در دو طرف
+	for side in [-1.0, 1.0]:
+		for i in 3:
+			var x := -len * 0.12 + float(i) * len * 0.18
+			MeshKit.box(body, Vector3(0.12, 0.16, 0.06), Vector3(x, 0.0, side * (wd * 0.5 + 0.01)), MeshKit.material(Color(0.05, 0.05, 0.06), 0.9))
+	# نردهٔ جانبی ساده
+	MeshKit.box(body, Vector3(len * 0.74, 0.08, 0.06), Vector3(0.0, hull_h * 0.5 + 0.12, wd * 0.5), m_dark)
+	MeshKit.box(body, Vector3(len * 0.74, 0.08, 0.06), Vector3(0.0, hull_h * 0.5 + 0.12, -wd * 0.5), m_dark)
+	# سکان‌بان ساده روی عرشه عقب
+	MeshKit.cylinder(body, 0.18, 0.26, 0.9, Vector3(-len * 0.32, deck_y + 0.45, 0.0), m_dark, Vector3.ZERO, 6)
+	MeshKit.sphere(body, 0.16, Vector3(-len * 0.32, deck_y + 1.0, 0.0), MeshKit.material(Color(0.72, 0.52, 0.38), 0.85), -1.0, 6)
 
 
 ## افزودن یک دکل با بادبان‌های مربعی (چند طبقه) و ذخیره برای انیمیشن.

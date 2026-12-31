@@ -83,6 +83,7 @@ func _build() -> void:
 	main.add_child(body)
 	body.add_child(_build_ships_panel())
 	body.add_child(_build_missions_panel())
+	main.add_child(_build_buildings_panel())
 	main.add_child(_build_crew_panel())
 
 
@@ -300,6 +301,43 @@ func _build_report_banner() -> Control:
 	v.add_child(UiKit.wrap_label("  |  ".join(lines), 14, UiKit.COL_DIM, 600.0))
 	return p
 
+
+func _build_buildings_panel() -> Control:
+	var p := UiKit.panel()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := UiKit.vbox(6)
+	p.add_child(v)
+	v.add_child(UiKit.label("ساختمان‌های بندر", 19, UiKit.COL_GOLD))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 150)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
+	var list := UiKit.vbox(6)
+	scroll.add_child(list)
+	for key in GameData.BUILDING_ORDER:
+		var row := UiKit.hbox(8)
+		list.add_child(row)
+		row.add_child(UiKit.label(GameData.building_name(key), 14))
+		var lvl := state.harbor.building_level(key)
+		row.add_child(UiKit.label("سطح %d/%d" % [lvl, state.harbor.building_max_level(key)], 12, UiKit.COL_DIM))
+		var cost := state.harbor.building_upgrade_cost(key)
+		var cost_text := ""
+		for r in cost:
+			cost_text += "%s %d  " % [GameData.resource_name(str(r)), int(cost[r])]
+		row.add_child(UiKit.wrap_label(cost_text, 12, UiKit.COL_DIM))
+		var btn := UiKit.button("ارتقاء", 12, Vector2(90, 30))
+		btn.disabled = not state.harbor.can_upgrade_building(key)
+		btn.pressed.connect(func() -> void:
+			var res := state.harbor.upgrade_building(key)
+			if bool(res.get("ok", false)):
+				_message = "ارتقاء %s به سطح %d." % [GameData.building_name(key), int(res["level"])]
+			else:
+				_message = str(res.get("reason", "ناموفق"))
+			if SaveManager.save_state(state):
+				_message += " (ذخیره شد)"
+			_build())
+		row.add_child(btn)
+	return p
 
 func _build_crew_panel() -> Control:
 	var p := UiKit.panel()

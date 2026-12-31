@@ -519,6 +519,69 @@ static func captain_unlocks(level: int) -> Array:
 			return (row["unlocks"] as Array).duplicate()
 	return []
 
+const BUILDING_ORDER := ["dock", "shipyard", "warehouse", "repair_yard", "barracks", "armory", "market", "lookout", "captain_quarters"]
+
+const BUILDINGS := {
+	"dock": {"name_fa": "اسکله", "max_level": 30, "prereq": []},
+	"shipyard": {"name_fa": "کشتی‌سازی", "max_level": 30, "prereq": [{"building": "dock", "level": 2}]},
+	"warehouse": {"name_fa": "انبار", "max_level": 30, "prereq": [{"building": "dock", "level": 1}]},
+	"repair_yard": {"name_fa": "تعمیرگاه", "max_level": 30, "prereq": [{"building": "dock", "level": 3}]},
+	"barracks": {"name_fa": "سربازخانه", "max_level": 30, "prereq": [{"building": "dock", "level": 4}]},
+	"armory": {"name_fa": "انبار مهمات", "max_level": 30, "prereq": [{"building": "shipyard", "level": 2}]},
+	"market": {"name_fa": "بازار", "max_level": 30, "prereq": [{"building": "dock", "level": 5}]},
+	"lookout": {"name_fa": "دیده‌بانی", "max_level": 30, "prereq": [{"building": "dock", "level": 6}]},
+	"captain_quarters": {"name_fa": "اقامتگاه ناخدا", "max_level": 30, "prereq": [{"building": "dock", "level": 8}]},
+}
+
+static func building_def(key: String) -> Dictionary:
+	return BUILDINGS.get(key, {})
+
+static func building_name(key: String) -> String:
+	return str(BUILDINGS.get(key, {}).get("name_fa", key))
+
+static func building_prerequisites(key: String) -> Array:
+	return (BUILDINGS.get(key, {}).get("prereq", []) as Array).duplicate()
+
+static func building_cost(key: String, target_level: int) -> Dictionary:
+	var base := 100
+	match key:
+		"dock": base = 120
+		"shipyard": base = 200
+		"warehouse": base = 150
+		"repair_yard": base = 180
+		"barracks": base = 160
+		"armory": base = 220
+		"market": base = 240
+		"lookout": base = 130
+		"captain_quarters": base = 300
+	var lvl := maxi(1, target_level)
+	var coin := int(round(float(base) * pow(1.12, float(lvl - 1))))
+	var wood := int(round(float(base) * 0.5 * pow(1.10, float(lvl - 1))))
+	return {"coin": coin, "wood": wood}
+
+static func building_effect(key: String, level: int) -> Dictionary:
+	var l := maxi(0, level)
+	match key:
+		"warehouse":
+			return {"warehouse_mult": 1.0 + 0.05 * float(l)}
+		"repair_yard":
+			return {"repair_discount": clampf(0.30 * (1.0 - exp(-float(l) / 8.0)), 0.0, 0.30)}
+		"market":
+			return {"reward_mult": 1.0 + 0.03 * float(l)}
+		"shipyard":
+			return {"unlock_ships": l >= 5}
+		"barracks":
+			return {"crew_capacity_mult": 1.0 + 0.04 * float(l)}
+		"armory":
+			return {"equipment_slots_bonus": int(l / 5)}
+		"lookout":
+			return {"detection_mult": 1.0 + 0.02 * float(l)}
+		"captain_quarters":
+			return {"captain_xp_mult": 1.0 + 0.05 * float(l)}
+		"dock":
+			return {"harbor_level_bonus": l}
+	return {}
+
 
 static func ship_def(ship_class: String) -> Dictionary:
 	var cls := resolve_ship_class(ship_class)

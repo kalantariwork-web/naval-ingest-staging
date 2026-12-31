@@ -14,6 +14,7 @@ var id := ""
 var name_fa := "بندر سیراف"
 var level := 1
 var stock: Dictionary = {}
+var buildings: Dictionary = {}
 var overflow: Dictionary = {}
 var overflow_lost: Dictionary = {}
 var last_overflow: Dictionary = {}
@@ -26,6 +27,10 @@ func _init(p_id := "", p_name := "بندر سیراف", p_level := 1) -> void:
 	level = clampi(p_level, 1, MAX_LEVEL)
 	for r in GameData.RESOURCES:
 		stock[r] = 0
+	for b in GameData.BUILDING_ORDER:
+		buildings[b] = 0
+	if buildings.has("dock"):
+		buildings["dock"] = 1
 
 
 func daily_cap(resource: String) -> float:
@@ -35,11 +40,21 @@ func daily_cap(resource: String) -> float:
 
 
 func warehouse_capacity(resource: String) -> int:
-	return int(floor(maxf(WAREHOUSE_MIN, WAREHOUSE_MULT * daily_cap(resource))))
+	var base := int(floor(maxf(WAREHOUSE_MIN, WAREHOUSE_MULT * daily_cap(resource))))
+	var mult := float(GameData.building_effect("warehouse", building_level("warehouse")).get("warehouse_mult", 1.0))
+	return int(floor(float(base) * mult))
 
 
 func get_amount(resource: String) -> int:
 	return int(stock.get(resource, 0))
+
+
+func reward_mult() -> float:
+	return float(GameData.building_effect("market", building_level("market")).get("reward_mult", 1.0))
+
+
+func repair_discount() -> float:
+	return float(GameData.building_effect("repair_yard", building_level("repair_yard")).get("repair_discount", 0.0))
 
 
 ## افزودن به انبار. مقدار برگشتی = مقدار واقعاً ذخیره‌شده؛ مازاد بر ظرفیت از بین می‌رود.
@@ -84,7 +99,51 @@ func spend(costs: Dictionary) -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"id": id, "name_fa": name_fa, "level": level, "stock": stock.duplicate()}
+	return {"id": id, "name_fa": name_fa, "level": level, "stock": stock.duplicate(), "buildings": buildings.duplicate()}
+
+
+func building_level(key: String) -> int:
+	return int(buildings.get(key, 0))
+
+
+func building_max_level(key: String) -> int:
+	return int(GameData.building_def(key).get("max_level", 30))
+
+
+func building_prerequisites_met(key: String) -> bool:
+	for req in GameData.building_prerequisites(key):
+		if building_level(str(req.get("building", ""))) < int(req.get("level", 1)):
+			return false
+	return true
+
+
+func building_upgrade_cost(key: String) -> Dictionary:
+	var next_level := building_level(key) + 1
+	return GameData.building_cost(key, next_level)
+
+
+func can_upgrade_building(key: String) -> bool:
+	if not GameData.BUILDINGS.has(key):
+		return false
+	if building_level(key) >= building_max_level(key):
+		return false
+	if not building_prerequisites_met(key):
+		return false
+	return can_afford(building_upgrade_cost(key))
+
+
+func upgrade_building(key: String) -> Dictionary:
+	if not GameData.BUILDINGS.has(key):
+		return {"ok": false, "reason": "ساختمان نامعتبر"}
+	if building_level(key) >= building_max_level(key):
+		return {"ok": false, "reason": "به حداکثر سطح رسیده است"}
+	if not building_prerequisites_met(key):
+		return {"ok": false, "reason": "پیش‌نیازها برآورده نشده‌اند"}
+	var cost := building_upgrade_cost(key)
+	if not spend(cost):
+		return {"ok": false, "reason": "منابع کافی نیست", "cost": cost}
+	buildings[key] = building_level(key) + 1
+	return {"ok": true, "reason": "", "building": key, "level": int(buildings[key]), "cost": cost}
 
 
 static func from_dict(d: Dictionary) -> Harbor:
@@ -92,4 +151,9 @@ static func from_dict(d: Dictionary) -> Harbor:
 	var s: Dictionary = d.get("stock", {})
 	for r in GameData.RESOURCES:
 		h.stock[r] = int(s.get(r, 0))
+	var b: Dictionary = d.get("buildings", {})
+	for key in GameData.BUILDING_ORDER:
+		h.buildings[key] = int(b.get(key, 0))
+	if int(h.buildings.get("dock", 0)) <= 0:
+		h.buildings["dock"] = 1
 	return h

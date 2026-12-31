@@ -53,6 +53,10 @@ var between_waves: bool = false
 var wave_transition_left: float = 0.0
 var objective_type: String = "sink_all"
 var environment: String = "clear"
+var objective_met: bool = false
+var objective_failed: bool = false
+var objective_reached: bool = false
+var between_wave_repair_available: bool = false
 var obstacles: Array = []
 var weather: WeatherModel = null
 var rng: RandomNumberGenerator = null
@@ -209,6 +213,38 @@ func advance_wave() -> void:
 
 func next_wave() -> void:
 	advance_wave()
+
+func repair_between_waves(component: String = "hull", amount: float = 10.0) -> Dictionary:
+	if not between_waves:
+		return {"ok": false, "reason": "بین موج‌ها نیست"}
+	if player == null:
+		return {"ok": false, "reason": "کشتی نامعتبر"}
+	var mx := player.max_component_hp(component)
+	var before: float = float(player.comp_hp.get(component, 0.0))
+	player.comp_hp[component] = clampf(float(before) + amount, 0.0, mx)
+	return {"ok": true, "reason": "", "component": component, "before": before, "after": player.comp_hp[component]}
+
+func repair_ship(component: String = "hull", amount: float = 10.0) -> Dictionary:
+	return repair_between_waves(component, amount)
+
+func reload_weapons() -> Dictionary:
+	if player == null:
+		return {"ok": false, "reason": "کشتی نامعتبر"}
+	for w in player.weapons:
+		w["ammo"] = int(w.get("max_ammo", w.get("ammo", 0)))
+		w["cooldown"] = 0.0
+	return {"ok": true, "reason": "", "reloaded": true}
+
+func resupply_between_waves(food: int = 0, water: int = 0) -> Dictionary:
+	if not between_waves:
+		return {"ok": false, "reason": "بین موج‌ها نیست"}
+	supplies_loaded["food"] = int(supplies_loaded.get("food", 0)) + food
+	supplies_loaded["water"] = int(supplies_loaded.get("water", 0)) + water
+	player.cargo_weight = float(int(supplies_loaded.get("food", 0)) + int(supplies_loaded.get("water", 0))) * 2.0
+	return {"ok": true, "reason": "", "food": supplies_loaded["food"], "water": supplies_loaded["water"]}
+
+func between_waves_repair(component: String = "hull", amount: float = 10.0) -> Dictionary:
+	return repair_between_waves(component, amount)
 
 func alive_enemies() -> Array:
 	var out := []
@@ -1153,16 +1189,39 @@ func _check_phase() -> void:
 		"combat":
 			if player.target == null or not player.target.alive:
 				select_nearest_target()
+			if player.pos.distance_to(turnaround) <= NAV_REACHED_RADIUS:
+				objective_reached = true
 			if alive_enemies().is_empty():
 				if current_wave + 1 < wave_count:
 					if phase != "between_waves":
 						phase = "between_waves"
 						between_waves = true
+						between_wave_repair_available = true
 						wave_break_left = 8.0
 						wave_transition_left = wave_break_left
 						_add_log("موج %d تمام شد. فرصت تعمیر و بارگیری." % (current_wave + 1))
 					return
-				combat_won = true
+				# ارزیابی هدف مأموریت
+				var traders_alive := true
+				for t in traders:
+					if not t.alive:
+						traders_alive = false
+				match objective_type:
+					"escort", "rescue_ship":
+						objective_met = traders_alive
+					"break_blockade", "sink_all":
+						objective_met = true
+					"reach_point":
+						objective_met = objective_reached
+					"escape_with_cargo":
+						objective_met = true
+					_:
+						objective_met = true
+				if not objective_met:
+					objective_failed = true
+					combat_won = false
+				else:
+					combat_won = true
 				phase = "returning"
 				player.target = null
 				_add_log("همه دشمنان از بین رفتند. به بندر بازگردید.")
@@ -1202,6 +1261,10 @@ func _finish(p_outcome: String) -> void:
 			remaining_enemies.append(e.def_key)
 	result = {
 		"mission_id": mission_key,
+		"objective_type": objective_type,
+		"objective_met": objective_met,
+		"objective_failed": objective_failed,
+		"objective_reached": objective_reached,
 		"outcome": outcome,
 		"combat_won": combat_won,
 		"elapsed_seconds_game": elapsed_game_seconds,

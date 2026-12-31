@@ -432,6 +432,23 @@ func _apply_weather_visuals(key: String, force := false) -> void:
 	env.fog_light_color = fog_color
 	env.fog_density = fog_density
 	env.ambient_light_energy = ambient
+	# اثر محیط مأموریت (شب، مه، تنگه) روی دید و روشنایی
+	var env_key := ""
+	if session != null:
+		env_key = str(session.environment)
+	if env_key == "night":
+		sun_energy *= 0.25
+		ambient *= 0.45
+		fog_density = maxf(fog_density, 0.0020)
+		fog_color = Color(0.12, 0.16, 0.22)
+	elif env_key == "fog":
+		fog_density = maxf(fog_density, 0.0060)
+	elif env_key == "strait":
+		fog_density = maxf(fog_density, 0.0012)
+	_sun.light_energy = sun_energy
+	env.fog_density = fog_density
+	env.fog_light_color = fog_color
+	env.ambient_light_energy = ambient
 	WaterPlane.apply_weather(_water_mat, key, session.weather.wind_strength)
 func _process(delta: float) -> void:
 	if session == null:

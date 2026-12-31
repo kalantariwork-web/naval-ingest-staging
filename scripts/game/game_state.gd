@@ -188,7 +188,8 @@ func ship_cargo_capacity(ship_id: String) -> int:
 		return 0
 	var cls: String = GameData.resolve_ship_class(str(ships[ship_id]["class"]))
 	var def: Dictionary = GameData.SHIPS.get(cls, {})
-	return int(def.get("cargo_capacity", def.get("cargo", 0)))
+	var base := int(def.get("cargo_capacity", def.get("cargo", 0)))
+	return int(round(float(base) * captain_power_mult()))
 
 func ship_equipment_slots(ship_id: String) -> int:
 	if not ships.has(ship_id):
@@ -306,7 +307,7 @@ func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionar
 			if want > take:
 				report["loot_lost"][r] = int(report["loot_lost"].get(r, 0)) + (want - take)
 		if loot.has("coin"):
-			candidate["coin"] = int(loot["coin"])
+			candidate["coin"] = int(round(float(loot["coin"]) * harbor.reward_mult()))
 	elif outcome == "sunk":
 		var sink_split := Rewards.apply_sink_loss(loot)
 		for r in sink_split["kept"]:
@@ -343,7 +344,7 @@ func apply_voyage_result(mission_key: String, ship_id: String, result: Dictionar
 	var missing_total := 0.0
 	for c in GameData.COMPONENTS:
 		missing_total += maxf(0.0, max_component_hp(cls, c) - float(comps.get(c, 0.0)))
-	report["repair_cost"] = Rewards.repair_cost(missing_total)
+	report["repair_cost"] = int(round(float(Rewards.repair_cost(missing_total)) * (1.0 - harbor.repair_discount())))
 	var txn := {
 		"id": Ids.new_id("transaction"), "mission_id": mission_key, "ship_id": ship_id,
 		"player_id": str(player.get("id", "")), "harbor_id": harbor.id, "outcome": outcome,
@@ -477,6 +478,9 @@ func purchase_equipment(item_key: String, level: int = 1, ship_id: String = "") 
 	var def: Dictionary = GameData.equipment_def(key)
 	if def.is_empty():
 		return {"ok": false, "reason": "تجهیز نامعتبر"}
+	var min_level := int(def.get("min_captain_level", 1))
+	if captain_level() < min_level:
+		return {"ok": false, "reason": "سطح ناخدا کافی نیست", "min_captain_level": min_level}
 	level = clampi(level, 1, int(def.get("levels", 1)))
 	var price := GameData.equipment_price(key, level)
 	if not harbor.can_afford({"coin": price}):

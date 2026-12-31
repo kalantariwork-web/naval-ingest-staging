@@ -111,6 +111,10 @@ func _build_header() -> Control:
 	audio_btn.tooltip_text = "تنظیمات صدا"
 	audio_btn.pressed.connect(_open_audio_settings)
 	row.add_child(audio_btn)
+	var settings_btn := UiKit.button("≡", 22, Vector2(48, 44))
+	settings_btn.tooltip_text = "تنظیمات"
+	settings_btn.pressed.connect(_open_settings)
+	row.add_child(settings_btn)
 	var save_btn := UiKit.button("ذخیره بازی", 15, Vector2(120, 44))
 	save_btn.pressed.connect(func() -> void: save_requested.emit())
 	row.add_child(save_btn)
@@ -137,6 +141,10 @@ func _open_graphics_settings() -> void:
 
 func _open_audio_settings() -> void:
 	var overlay = load("res://scripts/ui/audio_settings.gd").new()
+	add_child(overlay)
+
+func _open_settings() -> void:
+	var overlay = load("res://scripts/ui/settings.gd").new()
 	add_child(overlay)
 
 func _open_guide() -> void:

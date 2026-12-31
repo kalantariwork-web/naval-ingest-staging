@@ -119,6 +119,11 @@ func _build() -> void:
 	_audio_btn.custom_minimum_size = Vector2(48, 48)
 	_audio_btn.pressed.connect(_open_audio_settings)
 	_root.add_child(_audio_btn)
+	var _settings_btn := Button.new()
+	_settings_btn.text = "≡"
+	_settings_btn.custom_minimum_size = Vector2(48, 48)
+	_settings_btn.pressed.connect(_open_settings)
+	_root.add_child(_settings_btn)
 	_ship_panel = UiKit.panel()
 	_ship_panel.custom_minimum_size.x = 340.0
 	_ship_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -504,4 +509,8 @@ func _open_graphics_settings() -> void:
 
 func _open_audio_settings() -> void:
 	var overlay = load("res://scripts/ui/audio_settings.gd").new()
+	add_child(overlay)
+
+func _open_settings() -> void:
+	var overlay = load("res://scripts/ui/settings.gd").new()
 	add_child(overlay)

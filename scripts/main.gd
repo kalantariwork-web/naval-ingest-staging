@@ -16,6 +16,7 @@ var _in_port := true
 # گزارش نهایی سفر که به‌محض پایان سفر محاسبه می‌شود تا HUD پاداش‌ها را نشان دهد.
 var _pending_report: Dictionary = {}
 var _autosave_timer := 0.0
+var _debug_overlay = null
 
 
 func _ready() -> void:
@@ -24,6 +25,8 @@ func _ready() -> void:
 	state = SaveManager.load_state()
 	if state == null:
 		state = GameState.new_game()
+	_debug_overlay = load("res://scripts/ui/debug_overlay.gd").new()
+	add_child(_debug_overlay)
 	print("[Naval] وضعیت بازی آماده است. بازیکن: %s | بندر: %s" % [str(state.player.get("id", "")), state.harbor.id])
 	if _has_resumable_voyage():
 		_resume_voyage()
